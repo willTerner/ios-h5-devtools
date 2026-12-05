@@ -1,0 +1,71 @@
+{
+  "name": "h5-devtools",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "description": "Real-device iPhone WKWebView H5 inspector, animation/JS freezer, and quick console",
+  "icon": "globe",
+  "capabilities": [],
+  "contributes": {
+    "commands": [
+      {
+        "id": "targets",
+        "title": "Inspectable H5 Pages",
+        "run": ["/usr/bin/python3", "bin/targets.py"]
+      },
+      {
+        "id": "controls",
+        "title": "H5 Freeze & Inspect Controls",
+        "run": ["/usr/bin/python3", "bin/controls.py"]
+      },
+      {
+        "id": "console",
+        "title": "H5 Quick Console",
+        "run": ["/usr/bin/python3", "bin/console.py"]
+      }
+    ],
+    "panels": [
+      {
+        "id": "targets",
+        "title": "H5 Pages",
+        "icon": "list",
+        "body": {
+          "kind": "list",
+          "source": "targets",
+          "rowAction": "run"
+        }
+      },
+      {
+        "id": "controls",
+        "title": "Freeze Controls",
+        "icon": "play",
+        "body": {
+          "kind": "list",
+          "source": "controls",
+          "rowAction": "run",
+          "control": {
+            "kind": "switch",
+            "arg": "toggles",
+            "submit": "Apply"
+          }
+        }
+      },
+      {
+        "id": "console",
+        "title": "H5 Console",
+        "icon": "document",
+        "body": {
+            "kind": "list",
+            "source": "console",
+            "rowAction": "copy",
+            "prompt": {
+              "arg": "expr",
+              "placeholder": "document.title",
+              "submit": "Eval",
+              "filter": false,
+              "history": true
+            }
+          }
+      }
+    ]
+  }
+}

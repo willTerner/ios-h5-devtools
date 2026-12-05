@@ -1,0 +1,38 @@
+# macOS & OS files
+.DS_Store
+._*
+Thumbs.db
+
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node & Vite builds
+node_modules/
+frontend/dist/
+.vite/
+*.tsbuildinfo
+*-debug.log*
+
+# Environment, logs & temp files
+.env
+.env.*
+!.env.example
+*.log
+*.pid
+
+# Editor & IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
