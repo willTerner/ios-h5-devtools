@@ -22,6 +22,7 @@ from pymobiledevice3.services.webinspector import (
     Page,
 )
 
+from .i18n import t
 from .wip_session import WIPError
 
 logger = logging.getLogger(__name__)
@@ -135,10 +136,7 @@ async def resolve_simulator_socket(udid: str) -> str:
     if len(glob_hits) == 1:
         return glob_hits[0]
 
-    raise WIPError(
-        f"未找到模拟器 {udid} 的 WebInspector Unix Socket (RWI_LISTEN_SOCKET)。"
-        "请确认模拟器已完全启动完成，且可在模拟器 设置 -> Safari 浏览器 -> 高级 中开启 Web 检查器。"
-    )
+    raise WIPError(t("simulator_socket_not_found", udid=udid))
 
 
 class UnixPlistConnection:

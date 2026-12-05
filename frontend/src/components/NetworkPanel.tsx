@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useTranslation } from 'react-i18next';
 import { RingBuffer } from '../lib/ringBuffer';
 import { WIPClient } from '../lib/rpc';
 import { NetworkEntry } from '../lib/types';
@@ -12,6 +13,7 @@ interface NetworkPanelProps {
 const PREVIEW_LIMIT_CHARS = 512 * 1024;
 
 export function NetworkPanel({ client, enabledDomains }: NetworkPanelProps) {
+  const { t } = useTranslation();
   const recording = enabledDomains.includes('Network');
   const bufferRef = useRef(new RingBuffer<NetworkEntry>(500));
   const byIdRef = useRef(new Map<string, NetworkEntry>());
@@ -193,21 +195,21 @@ export function NetworkPanel({ client, enabledDomains }: NetworkPanelProps) {
           className={`btn btn-sm ${recording ? 'btn-danger' : 'btn-accent'}`}
           onClick={() => void toggleRecording()}
         >
-          {recording ? '停止抓包 (Network.disable)' : '开始抓包 (Network.enable)'}
+          {recording ? t('network.stopRecording') : t('network.startRecording')}
         </button>
         <button className="btn btn-sm" onClick={clearAll}>
-          清空 ({entries.length}/500)
+          {t('network.clear', { count: entries.length })}
         </button>
         <input
           className="input-sm"
           style={{ width: 220 }}
-          placeholder="过滤 URL / Method / Status / Type…"
+          placeholder={t('network.filterPlaceholder')}
           value={filter}
           onInput={(e) => setFilter((e.target as HTMLInputElement).value)}
         />
         {dropped > 0 && (
           <span style={{ color: 'var(--warn)', fontSize: 11 }}>
-            已丢弃最早 {dropped} 条请求（环形上限 500）
+            {t('network.droppedNotice', { count: dropped })}
           </span>
         )}
       </div>
@@ -217,11 +219,14 @@ export function NetworkPanel({ client, enabledDomains }: NetworkPanelProps) {
       {!recording && entries.length === 0 ? (
         <div className="empty-state">
           <div>
-            <strong>Network 域默认按需关闭</strong>，以零开销保护 iPhone <code>WebContent</code> 内存。
+            <strong>{t('network.disabledTitle')}</strong>
+            {t('network.disabledBeforeCode')}
+            <code>WebContent</code>
+            {t('network.disabledAfterCode')}
           </div>
           <div style={{ marginTop: 10 }}>
             <button className="btn btn-accent" onClick={() => void toggleRecording()}>
-              开启 Network 抓包
+              {t('network.enableButton')}
             </button>
           </div>
         </div>
@@ -231,12 +236,12 @@ export function NetworkPanel({ client, enabledDomains }: NetworkPanelProps) {
             <table className="tbl">
               <thead>
                 <tr>
-                  <th>Name / URL</th>
-                  <th>Method</th>
-                  <th>Status</th>
-                  <th>Type</th>
-                  <th>Time</th>
-                  <th>Size</th>
+                  <th>{t('network.colName')}</th>
+                  <th>{t('network.colMethod')}</th>
+                  <th>{t('network.colStatus')}</th>
+                  <th>{t('network.colType')}</th>
+                  <th>{t('network.colTime')}</th>
+                  <th>{t('network.colSize')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -246,7 +251,7 @@ export function NetworkPanel({ client, enabledDomains }: NetworkPanelProps) {
                       ? `${Math.max(0, Math.round((e.endTime - e.startTime) * 1000))}ms`
                       : '…';
                   const statusStr = e.failed
-                    ? 'Failed'
+                    ? t('network.statusFailed')
                     : e.status !== undefined
                       ? String(e.status)
                       : '…';
@@ -291,7 +296,7 @@ export function NetworkPanel({ client, enabledDomains }: NetworkPanelProps) {
                 onChange={detailPane.setWidth}
                 onCommit={detailPane.commitWidth}
                 onReset={detailPane.resetWidth}
-                ariaLabel="调整右侧请求详情面板宽度"
+                ariaLabel={t('network.detailResizerAria')}
               />
               <div
                 className="split-right"
@@ -307,19 +312,19 @@ export function NetworkPanel({ client, enabledDomains }: NetworkPanelProps) {
                   className={`btn btn-sm ${detailTab === 'headers' ? 'btn-accent' : ''}`}
                   onClick={() => setDetailTab('headers')}
                 >
-                  Headers
+                  {t('network.tabHeaders')}
                 </button>
                 <button
                   className={`btn btn-sm ${detailTab === 'payload' ? 'btn-accent' : ''}`}
                   onClick={() => setDetailTab('payload')}
                 >
-                  Payload
+                  {t('network.tabPayload')}
                 </button>
                 <button
                   className={`btn btn-sm ${detailTab === 'response' ? 'btn-accent' : ''}`}
                   onClick={() => setDetailTab('response')}
                 >
-                  Response
+                  {t('network.tabResponse')}
                 </button>
                 <span className="topbar-spacer" />
                 <button className="btn btn-sm" onClick={() => setSelectedId(null)}>
@@ -331,19 +336,19 @@ export function NetworkPanel({ client, enabledDomains }: NetworkPanelProps) {
                 {detailTab === 'headers' && (
                   <div>
                     <div className="style-section">
-                      <div className="style-selector">General</div>
+                      <div className="style-selector">{t('network.sectionGeneral')}</div>
                       <pre className="json-pre">
                         {`URL: ${selectedEntry.url}\nMethod: ${selectedEntry.method}\nStatus: ${selectedEntry.status ?? 'pending'} ${selectedEntry.statusText || ''}`}
                       </pre>
                     </div>
                     <div className="style-section">
-                      <div className="style-selector">Response Headers</div>
+                      <div className="style-selector">{t('network.sectionResponseHeaders')}</div>
                       <pre className="json-pre">
                         {JSON.stringify(selectedEntry.responseHeaders || {}, null, 2)}
                       </pre>
                     </div>
                     <div className="style-section">
-                      <div className="style-selector">Request Headers</div>
+                      <div className="style-selector">{t('network.sectionRequestHeaders')}</div>
                       <pre className="json-pre">
                         {JSON.stringify(selectedEntry.requestHeaders || {}, null, 2)}
                       </pre>
@@ -353,13 +358,13 @@ export function NetworkPanel({ client, enabledDomains }: NetworkPanelProps) {
 
                 {detailTab === 'payload' && (
                   <pre className="json-pre">
-                    {selectedEntry.postData || '(No request payload)'}
+                    {selectedEntry.postData || t('network.noPayload')}
                   </pre>
                 )}
 
                 {detailTab === 'response' && (
                   <div>
-                    {bodyState?.loading && <div className="empty-state">正在按需拉取响应体…</div>}
+                    {bodyState?.loading && <div className="empty-state">{t('network.loadingBody')}</div>}
                     {bodyState?.error && (
                       <div className="banner banner-err">{bodyState.error}</div>
                     )}
@@ -367,7 +372,7 @@ export function NetworkPanel({ client, enabledDomains }: NetworkPanelProps) {
                       <>
                         {bodyState.body && bodyState.body.length > PREVIEW_LIMIT_CHARS && (
                           <div className="banner">
-                            <span>响应体超过 512KB，已截断内联预览</span>
+                            <span>{t('network.truncatedBanner')}</span>
                             <button
                               className="btn btn-sm"
                               onClick={() =>
@@ -378,14 +383,14 @@ export function NetworkPanel({ client, enabledDomains }: NetworkPanelProps) {
                                 )
                               }
                             >
-                              下载完整内容
+                              {t('network.downloadFull')}
                             </button>
                           </div>
                         )}
                         <pre className="json-pre">
                           {bodyState.base64Encoded
-                            ? `[Base64 encoded, ${bodyState.body?.length || 0} chars]\n${(bodyState.body || '').slice(0, PREVIEW_LIMIT_CHARS)}`
-                            : (bodyState.body || '(Empty response)').slice(0, PREVIEW_LIMIT_CHARS)}
+                            ? `${t('network.base64Header', { length: bodyState.body?.length || 0 })}\n${(bodyState.body || '').slice(0, PREVIEW_LIMIT_CHARS)}`
+                            : (bodyState.body || t('network.emptyResponse')).slice(0, PREVIEW_LIMIT_CHARS)}
                         </pre>
                       </>
                     )}

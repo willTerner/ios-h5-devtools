@@ -69,6 +69,9 @@ html, body, #app {
 .topbar select.topbar-target-select {
   max-width: 340px;
 }
+.topbar select.topbar-lang-select {
+  max-width: 96px;
+}
 .btn {
   display: inline-flex;
   align-items: center;

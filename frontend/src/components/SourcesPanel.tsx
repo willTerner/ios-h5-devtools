@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useTranslation } from 'react-i18next';
 import { WIPClient } from '../lib/rpc';
 import { BreakpointInfo, CallFrame, DebuggerPauseState, ScriptInfo } from '../lib/types';
 import { SplitResizer, useResizableWidth } from './SplitResizer';
@@ -13,6 +14,7 @@ interface SourcesPanelProps {
 }
 
 export function SourcesPanel(props: SourcesPanelProps) {
+  const { t } = useTranslation();
   const { client, enabledDomains, jsState, callFrames, selectedFrameId, onSelectFrameId } = props;
   const debuggerEnabled = enabledDomains.includes('Debugger');
   const [scripts, setScripts] = useState<ScriptInfo[]>([]);
@@ -162,11 +164,12 @@ export function SourcesPanel(props: SourcesPanelProps) {
     return (
       <div className="empty-state">
         <div>
-          <strong>Debugger 域默认按需关闭</strong>，以保护 iPhone JavaScriptCore JIT 性能与内存。
+          <strong>{t('sources.disabledTitle')}</strong>
+          {t('sources.disabledDesc')}
         </div>
         <div style={{ marginTop: 10 }}>
           <button className="btn btn-accent" onClick={() => void toggleDebugger(true)}>
-            启用 Debugger（或直接点击顶部「暂停 JS」）
+            {t('sources.enableButton')}
           </button>
         </div>
       </div>
@@ -181,14 +184,14 @@ export function SourcesPanel(props: SourcesPanelProps) {
             className="btn btn-sm btn-ok"
             onClick={() => void client.call('Debugger.resume', {})}
           >
-            ▶ Resume
+            {t('sources.resume')}
           </button>
         ) : (
           <button
             className="btn btn-sm btn-warn"
             onClick={() => void client.call('Debugger.pause', {})}
           >
-            ⏸ Pause JS
+            {t('sources.pauseJs')}
           </button>
         )}
         <button
@@ -196,21 +199,21 @@ export function SourcesPanel(props: SourcesPanelProps) {
           disabled={jsState !== 'paused'}
           onClick={() => void client.call('Debugger.stepOver', {})}
         >
-          Step Over
+          {t('sources.stepOver')}
         </button>
         <button
           className="btn btn-sm"
           disabled={jsState !== 'paused'}
           onClick={() => void client.call('Debugger.stepInto', {})}
         >
-          Step Into
+          {t('sources.stepInto')}
         </button>
         <button
           className="btn btn-sm"
           disabled={jsState !== 'paused'}
           onClick={() => void client.call('Debugger.stepOut', {})}
         >
-          Step Out
+          {t('sources.stepOut')}
         </button>
 
         <select
@@ -222,14 +225,14 @@ export function SourcesPanel(props: SourcesPanelProps) {
             void client.call('Debugger.setPauseOnExceptions', { state }).catch(() => {});
           }}
         >
-          <option value="none">Exceptions: Off</option>
-          <option value="uncaught">Exceptions: Uncaught</option>
-          <option value="all">Exceptions: All</option>
+          <option value="none">{t('sources.exceptionsOff')}</option>
+          <option value="uncaught">{t('sources.exceptionsUncaught')}</option>
+          <option value="all">{t('sources.exceptionsAll')}</option>
         </select>
 
         <span className="topbar-spacer" />
         <button className="btn btn-sm btn-danger" onClick={() => void toggleDebugger(false)}>
-          停用 Debugger (释放 iPhone JSC 内存)
+          {t('sources.disableDebugger')}
         </button>
       </div>
 
@@ -243,12 +246,12 @@ export function SourcesPanel(props: SourcesPanelProps) {
           <input
             className="input-sm"
             style={{ width: '100%', marginBottom: 6 }}
-            placeholder="过滤脚本 URL…"
+            placeholder={t('sources.filterScriptsPlaceholder')}
             value={scriptFilter}
             onInput={(e) => setScriptFilter((e.target as HTMLInputElement).value)}
           />
           <div style={{ fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
-            Scripts ({scripts.length})
+            {t('sources.scriptsHeading', { count: scripts.length })}
           </div>
           {scripts
             .filter(
@@ -272,7 +275,7 @@ export function SourcesPanel(props: SourcesPanelProps) {
               <div
                 style={{ fontWeight: 600, color: 'var(--text-muted)', marginTop: 10, marginBottom: 4 }}
               >
-                Breakpoints ({breakpoints.length})
+                {t('sources.breakpointsHeading', { count: breakpoints.length })}
               </div>
               {breakpoints.map((b) => (
                 <div key={b.breakpointId} className="dom-row">
@@ -293,12 +296,12 @@ export function SourcesPanel(props: SourcesPanelProps) {
           onChange={scriptsPane.setWidth}
           onCommit={scriptsPane.commitWidth}
           onReset={scriptsPane.resetWidth}
-          ariaLabel="调整左侧 Scripts 列表宽度"
+          ariaLabel={t('sources.scriptsResizerAria')}
         />
 
         <div className="code-view">
           {sourceLines.length === 0 ? (
-            <div className="empty-state">选择左侧脚本或触发 JS 暂停以查看源码并设置断点</div>
+            <div className="empty-state">{t('sources.emptyCode')}</div>
           ) : (
             sourceLines.map((lineText, idx) => {
               const isPausedLine =
@@ -313,7 +316,7 @@ export function SourcesPanel(props: SourcesPanelProps) {
                   <span
                     className={`code-gutter ${hasBp ? 'bp' : ''}`}
                     onClick={() => void toggleBreakpoint(idx)}
-                    title="点击切换断点"
+                    title={t('sources.toggleBreakpointTitle')}
                   >
                     {idx + 1}
                   </span>
@@ -336,7 +339,7 @@ export function SourcesPanel(props: SourcesPanelProps) {
               onChange={stackPane.setWidth}
               onCommit={stackPane.commitWidth}
               onReset={stackPane.resetWidth}
-              ariaLabel="调整右侧 Call Stack 面板宽度"
+              ariaLabel={t('sources.stackResizerAria')}
             />
             <div
               className="split-right"
@@ -347,7 +350,7 @@ export function SourcesPanel(props: SourcesPanelProps) {
               }}
             >
             <div className="style-selector" style={{ marginBottom: 6 }}>
-              Call Stack ({callFrames.length})
+              {t('sources.callStackHeading', { count: callFrames.length })}
             </div>
             {callFrames.map((f, i) => (
               <div
@@ -356,7 +359,7 @@ export function SourcesPanel(props: SourcesPanelProps) {
                 onClick={() => onSelectFrameId(f.callFrameId)}
               >
                 <span>
-                  #{i} {f.functionName || '(anonymous)'}{' '}
+                  #{i} {f.functionName || t('sources.anonymousFunc')}{' '}
                   <span style={{ color: 'var(--text-dim)' }}>
                     :{(f.location?.lineNumber ?? 0) + 1}
                   </span>
@@ -365,10 +368,10 @@ export function SourcesPanel(props: SourcesPanelProps) {
             ))}
 
             <div className="style-selector" style={{ marginTop: 12, marginBottom: 6 }}>
-              Scope Variables
+              {t('sources.scopeVariablesHeading')}
             </div>
             {scopeVars.length === 0 ? (
-              <div style={{ color: 'var(--text-dim)' }}>无可展示局部变量</div>
+              <div style={{ color: 'var(--text-dim)' }}>{t('sources.noLocalVars')}</div>
             ) : (
               scopeVars.map((v) => (
                 <div key={v.name} className="style-prop" style={{ paddingLeft: 0 }}>

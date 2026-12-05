@@ -8,6 +8,7 @@ import logging
 from typing import Any, Optional
 
 from .config import settings
+from .i18n import t
 from .mock_session import MOCK_DEVICE_INFO, MOCK_TARGETS, MockWIPSession
 from .simulator_inspector import (
     SimulatorWebinspectorService,
@@ -75,7 +76,7 @@ class DeviceManager:
             except Exception as exc:
                 info["ready"] = False
                 info["error"] = str(exc)
-                info["hint"] = "请解锁 iPhone 并点击「信任此电脑」，确保已开启开发者模式"
+                info["hint"] = t("device_trust_hint")
             devices_by_udid[serial] = info
 
         # 2. Discover tunneld RSD devices (iOS 17–27.2 RemoteXPC fallback / supplement)
@@ -148,9 +149,7 @@ class DeviceManager:
             self._inspectors[udid] = inspector
             return inspector
         except WebInspectorNotEnabledError as exc:
-            raise WIPError(
-                "iPhone 未开启 Web 检查器：请在手机「设置 -> App -> Safari 浏览器 -> 高级」中开启「Web 检查器」"
-            ) from exc
+            raise WIPError(t("web_inspector_disabled")) from exc
         except Exception as exc:
             last_err = exc
             logger.info("usbmux WebInspector connect failed for %s (%s); trying tunneld fallback", udid, exc)
@@ -165,17 +164,11 @@ class DeviceManager:
                 self._inspectors[udid] = inspector
                 return inspector
         except WebInspectorNotEnabledError as exc:
-            raise WIPError(
-                "iPhone 未开启 Web 检查器：请在手机「设置 -> App -> Safari 浏览器 -> 高级」中开启「Web 检查器」"
-            ) from exc
+            raise WIPError(t("web_inspector_disabled")) from exc
         except Exception as exc:
             last_err = exc
 
-        raise WIPError(
-            f"无法连接设备 {udid} 的 com.apple.webinspector ({last_err}). "
-            "请确认：1) 手机已解锁并信任电脑；2) 已开启开发者模式与 Safari 高级->Web检查器；"
-            "3) 若 iOS 27.2 仍需 RemoteXPC 隧道，请运行 sudo backend/.venv/bin/pymobiledevice3 remote tunneld"
-        )
+        raise WIPError(t("web_inspector_connect_failed", udid=udid, err=last_err))
 
     async def _drop_inspector(self, udid: str) -> None:
         inspector = self._inspectors.pop(udid, None)

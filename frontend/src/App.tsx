@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useTranslation } from 'react-i18next';
 import { ConsolePanel } from './components/ConsolePanel';
 import { DevicePane } from './components/DevicePane';
 import { ElementsPanel } from './components/ElementsPanel';
@@ -6,12 +7,14 @@ import { NetworkPanel } from './components/NetworkPanel';
 import { SourcesPanel } from './components/SourcesPanel';
 import { SplitResizer, useResizableWidth } from './components/SplitResizer';
 import { TopBar, targetKeyOf } from './components/TopBar';
+import { hasExplicitClientLang, normalizeLang, syncLanguageToBackend } from './i18n';
 import { postFreezeControl, WIPClient } from './lib/rpc';
 import { CallFrame, DeviceInfo, InspectTarget, SessionState } from './lib/types';
 
 type TabId = 'elements' | 'network' | 'console' | 'sources';
 
 export function App() {
+  const { t, i18n } = useTranslation();
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
   const [selectedUdid, setSelectedUdid] = useState('');
   const [targets, setTargets] = useState<InspectTarget[]>([]);
@@ -34,7 +37,9 @@ export function App() {
   const loadDevices = async () => {
     setErrorBanner(null);
     try {
-      const res = await fetch('/api/devices');
+      const res = await fetch('/api/devices', {
+        headers: { 'X-Language': i18n.language || 'en' },
+      });
       const data = await res.json();
       const list: DeviceInfo[] = data.devices || [];
       setDevices(list);
@@ -46,7 +51,9 @@ export function App() {
         return list[0]?.udid || '';
       });
     } catch (err) {
-      setErrorBanner(`获取设备列表失败: ${err instanceof Error ? err.message : String(err)}`);
+      setErrorBanner(
+        t('app.loadDevicesFailed', { error: err instanceof Error ? err.message : String(err) }),
+      );
     }
   };
 
@@ -58,7 +65,9 @@ export function App() {
     }
     setErrorBanner(null);
     try {
-      const res = await fetch(`/api/devices/${encodeURIComponent(udid)}/targets`);
+      const res = await fetch(`/api/devices/${encodeURIComponent(udid)}/targets`, {
+        headers: { 'X-Language': i18n.language || 'en' },
+      });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.detail || data.error || `HTTP ${res.status}`);
@@ -70,8 +79,8 @@ export function App() {
       const qPage = queryInitRef.current.get('pageId');
       const qKey = qApp && qPage ? `${qApp}::${qPage}` : '';
       setSelectedTargetKey((prev) => {
-        if (qKey && list.some((t) => targetKeyOf(t) === qKey)) return qKey;
-        if (prev && list.some((t) => targetKeyOf(t) === prev)) return prev;
+        if (qKey && list.some((tItem) => targetKeyOf(tItem) === qKey)) return qKey;
+        if (prev && list.some((tItem) => targetKeyOf(tItem) === prev)) return prev;
         return list[0] ? targetKeyOf(list[0]) : '';
       });
     } catch (err) {
@@ -82,6 +91,24 @@ export function App() {
   };
 
   useEffect(() => {
+    const clientLang = normalizeLang(i18n.language) || 'en';
+    if (hasExplicitClientLang()) {
+      void syncLanguageToBackend(clientLang);
+    } else {
+      fetch('/api/language')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          const backendLang = normalizeLang(data?.lang);
+          if (backendLang) {
+            if (backendLang !== clientLang) {
+              void i18n.changeLanguage(backendLang);
+            }
+          } else {
+            void syncLanguageToBackend(clientLang);
+          }
+        })
+        .catch(() => {});
+    }
     void loadDevices();
   }, []);
 
@@ -122,7 +149,7 @@ export function App() {
       setSelectedFrameId(null);
     });
     const offErr = client.on('H5DT.error', (params) => {
-      setErrorBanner(String(params.message || 'Inspection error'));
+      setErrorBanner(String(params.message || t('app.inspectionError')));
     });
     const offInspectorInspect = client.on('Inspector.inspect', () => openTab('elements'));
     const offDomInspect = client.on('DOM.inspect', () => openTab('elements'));
@@ -258,7 +285,7 @@ export function App() {
               onChange={devicePane.setWidth}
               onCommit={devicePane.commitWidth}
               onReset={devicePane.resetWidth}
-              ariaLabel="调整设备画面与调试区宽度"
+              ariaLabel={t('app.devicePaneResizerAria')}
             />
           </>
         )}
@@ -269,31 +296,31 @@ export function App() {
               className={`tab ${activeTab === 'elements' ? 'active' : ''}`}
               onClick={() => openTab('elements')}
             >
-              Elements & Styles
+              {t('app.tabs.elements')}
             </button>
             <button
               className={`tab ${activeTab === 'network' ? 'active' : ''}`}
               onClick={() => openTab('network')}
             >
-              Network
+              {t('app.tabs.network')}
               {sessionState?.enabled_domains.includes('Network') && (
-                <span className="tab-badge">ON</span>
+                <span className="tab-badge">{t('app.tabs.networkOn')}</span>
               )}
             </button>
             <button
               className={`tab ${activeTab === 'console' ? 'active' : ''}`}
               onClick={() => openTab('console')}
             >
-              Console
+              {t('app.tabs.console')}
             </button>
             <button
               className={`tab ${activeTab === 'sources' ? 'active' : ''}`}
               onClick={() => openTab('sources')}
             >
-              Sources (JS)
+              {t('app.tabs.sources')}
               {sessionState?.js_state === 'paused' && (
                 <span className="tab-badge" style={{ color: 'var(--danger)' }}>
-                  PAUSED
+                  {t('app.tabs.sourcesPaused')}
                 </span>
               )}
             </button>
@@ -302,9 +329,7 @@ export function App() {
           <div className="panel-body">
             {!clientRef.current || !connected ? (
               <div className="empty-state">
-                {activeTarget
-                  ? '正在建立真机 WebKit Inspector 会话…'
-                  : '请先在顶部选择一个可调试的 iOS 设备与 WKWebView 页面'}
+                {activeTarget ? t('app.connectingSession') : t('app.selectTargetPrompt')}
               </div>
             ) : (
               <>

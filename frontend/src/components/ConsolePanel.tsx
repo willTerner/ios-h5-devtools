@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useTranslation } from 'react-i18next';
 import { RingBuffer } from '../lib/ringBuffer';
 import { WIPClient } from '../lib/rpc';
 import { ConsoleEntry, RemoteObject } from '../lib/types';
@@ -15,6 +16,7 @@ interface PropertyDescriptor {
 }
 
 function RemoteObjectView({ client, obj }: { client: WIPClient; obj: RemoteObject }) {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const [props, setProps] = useState<PropertyDescriptor[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -69,7 +71,7 @@ function RemoteObjectView({ client, obj }: { client: WIPClient; obj: RemoteObjec
       </span>
       {expanded && (
         <div style={{ paddingLeft: 16, borderLeft: '1px solid var(--border)', marginTop: 2 }}>
-          {loading && <div style={{ color: 'var(--text-dim)' }}>Loading…</div>}
+          {loading && <div style={{ color: 'var(--text-dim)' }}>{t('console.loadingObject')}</div>}
           {props &&
             props
               .filter((p) => p.name !== '__proto__')
@@ -89,6 +91,7 @@ function RemoteObjectView({ client, obj }: { client: WIPClient; obj: RemoteObjec
 }
 
 export function ConsolePanel({ client, pausedCallFrameId }: ConsolePanelProps) {
+  const { t } = useTranslation();
   const bufferRef = useRef(new RingBuffer<ConsoleEntry>(500));
   const seqRef = useRef(1);
   const [entries, setEntries] = useState<ConsoleEntry[]>([]);
@@ -236,7 +239,7 @@ export function ConsolePanel({ client, pausedCallFrameId }: ConsolePanelProps) {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div className="subbar">
         <button className="btn btn-sm" onClick={() => void clearConsole()}>
-          清空 Console & 释放对象
+          {t('console.clearAndRelease')}
         </button>
         {(['all', 'log', 'warning', 'error'] as const).map((lvl) => (
           <button
@@ -244,23 +247,25 @@ export function ConsolePanel({ client, pausedCallFrameId }: ConsolePanelProps) {
             className={`btn btn-sm ${levelFilter === lvl ? 'btn-accent' : ''}`}
             onClick={() => setLevelFilter(lvl)}
           >
-            {lvl}
+            {t(`console.level.${lvl}`)}
           </button>
         ))}
         <input
           className="input-sm"
           style={{ width: 200 }}
-          placeholder="过滤日志…"
+          placeholder={t('console.filterPlaceholder')}
           value={textFilter}
           onInput={(e) => setTextFilter((e.target as HTMLInputElement).value)}
         />
         {pausedCallFrameId && (
           <span className="domain-pill" style={{ borderColor: 'var(--warn)', color: 'var(--warn)' }}>
-            Eval in paused frame
+            {t('console.evalPausedFrame')}
           </span>
         )}
         {dropped > 0 && (
-          <span style={{ color: 'var(--warn)', fontSize: 11 }}>已滚动丢弃 {dropped} 条</span>
+          <span style={{ color: 'var(--warn)', fontSize: 11 }}>
+            {t('console.droppedNotice', { count: dropped })}
+          </span>
         )}
       </div>
 
@@ -301,7 +306,7 @@ export function ConsolePanel({ client, pausedCallFrameId }: ConsolePanelProps) {
         <textarea
           className="console-textarea"
           rows={1}
-          placeholder="输入 JS 表达式（Enter 执行，Shift+Enter 换行，↑/↓ 历史）"
+          placeholder={t('console.inputPlaceholder')}
           value={input}
           onInput={(e) => setInput((e.target as HTMLTextAreaElement).value)}
           onKeyDown={(e) => {
@@ -324,7 +329,7 @@ export function ConsolePanel({ client, pausedCallFrameId }: ConsolePanelProps) {
           }}
         />
         <button className="btn btn-accent" onClick={() => void runEval()}>
-          执行
+          {t('console.run')}
         </button>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { useTranslation } from 'react-i18next';
 import { WIPClient } from '../lib/rpc';
 import { CSSProperty, CSSStyle, RuleMatch } from '../lib/types';
 
@@ -35,6 +36,7 @@ function buildUpdatedCssText(
 }
 
 export function StylesPanel({ client, selectedNodeId }: StylesPanelProps) {
+  const { t } = useTranslation();
   const [subTab, setSubTab] = useState<'styles' | 'computed'>('styles');
   const [inlineStyle, setInlineStyle] = useState<CSSStyle | null>(null);
   const [matchedRules, setMatchedRules] = useState<RuleMatch[]>([]);
@@ -139,9 +141,9 @@ export function StylesPanel({ client, selectedNodeId }: StylesPanelProps) {
           <button
             className="btn btn-sm"
             onClick={() => setNewProp({ styleKey: blockKey, name: '', value: '' })}
-            title="新增 CSS 属性"
+            title={t('styles.addPropTitle')}
           >
-            + 属性
+            {t('styles.addProp')}
           </button>
         </div>
 
@@ -197,7 +199,7 @@ export function StylesPanel({ client, selectedNodeId }: StylesPanelProps) {
               ) : (
                 <span
                   onDblClick={() => setEditing({ key: rowKey, name: p.name, value: p.value })}
-                  title="双击编辑属性"
+                  title={t('styles.dblClickEditPropTitle')}
                 >
                   <span className="prop-name">{p.name}</span>:{' '}
                   <span className="prop-val">{p.value}</span>;
@@ -211,7 +213,7 @@ export function StylesPanel({ client, selectedNodeId }: StylesPanelProps) {
           <div className="style-prop">
             <input
               className="prop-edit"
-              placeholder="property"
+              placeholder={t('styles.propNamePlaceholder')}
               style={{ width: 95 }}
               value={newProp.name}
               autoFocus
@@ -220,7 +222,7 @@ export function StylesPanel({ client, selectedNodeId }: StylesPanelProps) {
             :{' '}
             <input
               className="prop-edit"
-              placeholder="value"
+              placeholder={t('styles.propValuePlaceholder')}
               style={{ width: 120 }}
               value={newProp.value}
               onInput={(e) =>
@@ -248,7 +250,7 @@ export function StylesPanel({ client, selectedNodeId }: StylesPanelProps) {
     computed.find((c) => c.name === name)?.value?.replace('px', '') || '0';
 
   if (!selectedNodeId) {
-    return <div className="empty-state">在左侧选择一个 DOM 元素以查看并实时修改样式</div>;
+    return <div className="empty-state">{t('styles.selectNodePrompt')}</div>;
   }
 
   return (
@@ -258,24 +260,24 @@ export function StylesPanel({ client, selectedNodeId }: StylesPanelProps) {
           className={`btn btn-sm ${subTab === 'styles' ? 'btn-accent' : ''}`}
           onClick={() => setSubTab('styles')}
         >
-          Styles
+          {t('styles.tabStyles')}
         </button>
         <button
           className={`btn btn-sm ${subTab === 'computed' ? 'btn-accent' : ''}`}
           onClick={() => setSubTab('computed')}
         >
-          Computed
+          {t('styles.tabComputed')}
         </button>
         {subTab === 'computed' && (
           <input
             className="input-sm"
-            placeholder="过滤计算样式…"
+            placeholder={t('styles.filterComputedPlaceholder')}
             value={filter}
             onInput={(e) => setFilter((e.target as HTMLInputElement).value)}
           />
         )}
         <button className="btn btn-sm" onClick={() => void loadStyles()}>
-          刷新样式
+          {t('styles.refreshStyles')}
         </button>
       </div>
 
@@ -318,8 +320,8 @@ export function StylesPanel({ client, selectedNodeId }: StylesPanelProps) {
             <table className="tbl">
               <thead>
                 <tr>
-                  <th>Property</th>
-                  <th>Value</th>
+                  <th>{t('styles.colProperty')}</th>
+                  <th>{t('styles.colValue')}</th>
                 </tr>
               </thead>
               <tbody>

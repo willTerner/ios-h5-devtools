@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useTranslation } from 'react-i18next';
 import { WIPClient } from '../lib/rpc';
 
 interface BaguetteDevice {
@@ -144,6 +145,7 @@ export function DevicePane({
   onReloadTargets,
   onClose,
 }: DevicePaneProps) {
+  const { t } = useTranslation();
   const [status, setStatus] = useState<BaguetteStatus | null>(null);
   const [baguetteId, setBaguetteId] = useState<string>('');
   const [fps, setFps] = useState<number>(0);
@@ -248,7 +250,7 @@ export function DevicePane({
     try {
       new URL(target);
     } catch {
-      setNavError('请输入完整的有效链接（如 https://...）');
+      setNavError(t('device.invalidUrl'));
       return;
     }
     setNavBusy(true);
@@ -786,10 +788,10 @@ export function DevicePane({
       style={width ? { width: `${width}px`, maxWidth: 'calc(100% - 360px)' } : undefined}
     >
       <div className="device-pane-head">
-        <span style={{ fontWeight: 600 }}>Baguette 设备画面</span>
+        <span style={{ fontWeight: 600 }}>{t('device.title')}</span>
         {status?.reachable && status.devices.length > 0 && (
           <select
-            aria-label="Baguette 设备"
+            aria-label={t('device.deviceSelectAria')}
             className="input-sm"
             style={{ maxWidth: 135 }}
             value={baguetteId}
@@ -807,10 +809,10 @@ export function DevicePane({
         <span style={{ color: 'var(--text-dim)', fontFamily: 'var(--mono)', fontSize: 11 }}>
           {baguetteId ? `${fps}fps` : ''}
         </span>
-        <button className="btn btn-sm" onClick={probeBaguette} title="重连 Baguette">
+        <button className="btn btn-sm" onClick={probeBaguette} title={t('device.reconnectTitle')}>
           ↻
         </button>
-        <button className="btn btn-sm" onClick={onClose} title="折叠">
+        <button className="btn btn-sm" onClick={onClose} title={t('device.collapseTitle')}>
           ✕
         </button>
       </div>
@@ -824,13 +826,13 @@ export function DevicePane({
             onPointerMove={onPointerMove}
             onPointerUp={finishPointer}
             onPointerCancel={finishPointer}
-            title="点击、拖拽、滚轮滑动或从底部边缘上滑切换 App"
+            title={t('device.canvasTitle')}
           />
         ) : (
           <div className="device-empty">
-            <div>{status?.reachable ? 'Baguette 中暂无已就绪的可投屏设备' : '未检测到本地 Baguette 服务'}</div>
+            <div>{status?.reachable ? t('device.noReadyDevices') : t('device.serviceUnavailable')}</div>
             <code>baguette serve --plugin-dir .../baguette-plugin</code>
-            <div style={{ fontSize: 11 }}>启动后点击右上角 ↻ 即可显示真机/模拟器实时画面与触控。</div>
+            <div style={{ fontSize: 11 }}>{t('device.startHint')}</div>
           </div>
         )}
       </div>
@@ -838,19 +840,19 @@ export function DevicePane({
       {showUrlEditor && connected && (
         <div className="device-url-drawer">
           <div className="device-url-head">
-            <span>指定链接 / 修改查询参数</span>
+            <span>{t('device.urlDrawerTitle')}</span>
             <span style={{ display: 'inline-flex', gap: 4 }}>
               <button
                 className="btn btn-sm"
                 onClick={() => void syncLiveUrl()}
-                title="重新读取当前页面 URL"
+                title={t('device.reloadLiveUrlTitle')}
               >
                 ↻
               </button>
               <button
                 className="btn btn-sm"
                 onClick={() => setShowUrlEditor(false)}
-                title="收起"
+                title={t('device.closeDrawerTitle')}
               >
                 ✕
               </button>
@@ -874,14 +876,14 @@ export function DevicePane({
           />
 
           <div className="device-params-head">
-            <span>查询参数 ({queryRows.length})</span>
+            <span>{t('device.queryParamsCount', { count: queryRows.length })}</span>
             <button
               className="btn btn-sm"
               onClick={() =>
                 updateQueryRows([...queryRows, { id: nextParamId(), key: '', value: '' }])
               }
             >
-              + 参数
+              {t('device.addParam')}
             </button>
           </div>
 
@@ -891,7 +893,7 @@ export function DevicePane({
                 <div className="device-param-row" key={row.id}>
                   <input
                     className="input-sm param-key"
-                    placeholder="key"
+                    placeholder={t('device.paramKeyPlaceholder')}
                     value={row.key}
                     onKeyDown={onParamKeyDown}
                     onInput={(e) => {
@@ -904,7 +906,7 @@ export function DevicePane({
                   <span style={{ color: 'var(--text-dim)' }}>=</span>
                   <input
                     className="input-sm"
-                    placeholder="value"
+                    placeholder={t('device.paramValuePlaceholder')}
                     value={row.value}
                     onKeyDown={onParamKeyDown}
                     onInput={(e) => {
@@ -916,7 +918,7 @@ export function DevicePane({
                   />
                   <button
                     className="btn btn-sm"
-                    title="删除此参数"
+                    title={t('device.removeParamTitle')}
                     onClick={() => updateQueryRows(queryRows.filter((r) => r.id !== row.id))}
                   >
                     ✕
@@ -934,7 +936,7 @@ export function DevicePane({
               disabled={navBusy}
               onClick={() => void triggerNavigateUrl()}
             >
-              {navBusy ? '加载中…' : '跳转加载'}
+              {navBusy ? t('device.navigating') : t('device.navigateGo')}
             </button>
           </div>
         </div>
@@ -944,15 +946,15 @@ export function DevicePane({
         <div className="device-pane-foot">
           {baguetteId && (
             <>
-              <button className="btn btn-sm" onClick={triggerHome} title="回到桌面 (或从底部快速上滑)">
-                Home
+              <button className="btn btn-sm" onClick={triggerHome} title={t('device.homeTitle')}>
+                {t('device.home')}
               </button>
               <button
                 className="btn btn-sm"
                 onClick={triggerAppSwitcher}
-                title="打开多任务切换器 (或从底部缓慢上滑并停顿)"
+                title={t('device.appSwitcherTitle')}
               >
-                切换 App
+                {t('device.appSwitcher')}
               </button>
             </>
           )}
@@ -962,16 +964,16 @@ export function DevicePane({
                 className="btn btn-sm"
                 disabled={navBusy}
                 onClick={() => void triggerReloadPage()}
-                title="重新加载当前 H5 页面"
+                title={t('device.reloadPageTitle')}
               >
-                ↻ Reload
+                {t('device.reloadPage')}
               </button>
               <button
                 className={`btn btn-sm ${showUrlEditor ? 'btn-accent' : ''}`}
                 onClick={() => setShowUrlEditor((v) => !v)}
-                title="修改 URL 或查询参数后重新加载"
+                title={t('device.editUrlTitle')}
               >
-                改链接
+                {t('device.editUrl')}
               </button>
             </>
           )}

@@ -8,22 +8,25 @@ Repository guidance for AI coding agents and contributors working in `ios-h5-dev
 
 ## 1. Architecture & File Map
 
+- `README.md` / `README.zh-CN.md`: Default English documentation (`README.md`) and Simplified Chinese counterpart (`README.zh-CN.md`).
 - `start.sh`: Launches `backend/.venv/bin/python -m app.main --host "$HOST" --port "$PORT" "$@"` from `backend/`, serving REST/WS APIs and built `frontend/dist/`.
 - `backend/app/`:
-  - `main.py`: FastAPI entrypoint (`create_app`), REST endpoints (`/api/health`, `/api/devices`, `/api/devices/{udid}/targets`, `/api/sessions`, `/api/sessions/{udid}/{app_id}/{page_id}/freeze`, `/api/sessions/{udid}/{app_id}/{page_id}/eval`), WebSocket `/ws/inspect/{udid}/{app_id}/{page_id}`, SPA asset hosting (`frontend/dist/`).
-  - `config.py`: `Settings` dataclass (`IOS_H5_DEVTOOLS_*` env vars).
+  - `main.py`: FastAPI entrypoint (`create_app`), REST endpoints (`/api/health`, `/api/language`, `/api/devices`, `/api/devices/{udid}/targets`, `/api/sessions`, `/api/sessions/{udid}/{app_id}/{page_id}/freeze`, `/api/sessions/{udid}/{app_id}/{page_id}/eval`), WebSocket `/ws/inspect/{udid}/{app_id}/{page_id}`, HTTP/WS locale middleware, `--lang` CLI option, and SPA asset hosting (`frontend/dist/`).
+  - `config.py`: `Settings` dataclass (`IOS_H5_DEVTOOLS_*` env vars, including `IOS_H5_DEVTOOLS_LANG`).
+  - `i18n.py`: `SUPPORTED_LANGS`, `normalize_lang`, `parse_accept_language`, `resolve_lang`, and `ContextVar`-backed `t(...)` for localized backend errors and hints.
   - `device_manager.py`: `DeviceManager` — discovers real iPhones (`usbmux` + `tunneld` RSD fallback) and `Booted` iOS Simulators, caches `WebinspectorService` per UDID, and manages `BaseWIPSession` lifecycle.
   - `wip_session.py`: `BaseWIPSession`, `RealWIPSession`, `WIPError` — native WebKit Inspector Protocol (WIP) multiplexing (`Target.sendMessageToTarget` / `Target.dispatchMessageFromTarget` + flat `WIRTypeJavaScript` path) and domain virtualization/tracking.
   - `simulator_inspector.py`: `SimulatorWebinspectorService`, `parse_simctl_booted_devices`, direct Unix domain socket client for `com.apple.webinspectord_sim.socket` (no `sudo`).
   - `freeze_controller.py`: `FreezeController`, `FreezeConflictError`, `FREEZE_ANIMATIONS_JS`, `UNFREEZE_ANIMATIONS_JS`, `DEFAULT_HIGHLIGHT_CONFIG`.
   - `baguette_proxy.py`: Same-origin HTTP & WebSocket proxy under `/baguette-proxy/{path:path}` and `/api/baguette/status` forwarding to `settings.baguette_origin` (`http://127.0.0.1:8421`).
   - `mock_session.py`: `MockWIPSession`, `MOCK_DEVICE_INFO`, `MOCK_TARGETS` for offline `--mock` UI development and integration tests.
-- `backend/tests/`: `test_api_ws.py`, `test_freeze_script.py`, `test_simulator_inspector.py`, `test_wip_protocol.py`.
+- `backend/tests/`: `test_api_ws.py`, `test_freeze_script.py`, `test_i18n.py`, `test_simulator_inspector.py`, `test_wip_protocol.py`.
 - `frontend/src/`:
   - `App.tsx`, `main.tsx`, `styles/app.css`
+  - `i18n/`: `index.ts` (i18next init, detection, backend sync), `i18next.d.ts` (`CustomTypeOptions`), `locales/zh-CN.ts`, `locales/en.ts`
   - `lib/`: `rpc.ts` (`WIPClient`, `postFreezeControl`), `ringBuffer.ts` (`RingBuffer`), `types.ts`
   - `components/`: `TopBar.tsx`, `DevicePane.tsx`, `SplitResizer.tsx` (`SplitResizer`, `useResizableWidth`), `ElementsPanel.tsx`, `StylesPanel.tsx`, `NetworkPanel.tsx`, `ConsolePanel.tsx`, `SourcesPanel.tsx`
-- `baguette-plugin/h5-devtools/`: `baguette-plugin.json`, `bin/targets.py`, `bin/controls.py`, `bin/console.py`.
+- `baguette-plugin/h5-devtools/`: `baguette-plugin.json`, `bin/i18n.py`, `bin/targets.py`, `bin/controls.py`, `bin/console.py`.
 
 ---
 
@@ -86,3 +89,20 @@ baguette serve --plugin-dir ./baguette-plugin
 - **Hide/show DOM node**: Uses `visibility: hidden !important; /* devtools-hide */` in inline `style` + fallback original-style map, keeping `StylesPanel` synced via `DOM.attributeModified`/`DOM.attributeRemoved`. Never call `.test()` on a `/g` regex literal.
 - **Memory safety**: Keep `RingBuffer(500)` caps in `NetworkPanel` and `ConsolePanel`, keep `NetworkPanel`'s `512 * 1024` preview limit, and call `Runtime.releaseObjectGroup({ objectGroup: "console" })` on Console clear.
 - **Baguette plugin scripts**: `baguette-plugin/h5-devtools/bin/*.py` execute under `/usr/bin/python3` and MUST use Python 3 standard library modules only.
+
+### Internationalization & Multilingual Compatibility (i18n)
+- **Supported locales**: `en` (default fallback) and `zh-CN`. Never leave hardcoded, untranslated user-facing copy in frontend components, backend user-facing errors/hints, or Baguette plugin scripts.
+- **Frontend (`react-i18next` + `i18next`)**:
+  - Use `useTranslation()` in components and `i18n.t(...)` in non-component modules (`rpc.ts`).
+  - Keep `frontend/src/i18n/locales/zh-CN.ts` and `frontend/src/i18n/locales/en.ts` in strict key parity (enforced via `DeepString<typeof zhCN>` and `i18next.d.ts` `CustomTypeOptions`).
+  - Keep `"react"` and `"react-dom"` mapped to `preact/compat` in `frontend/tsconfig.json` `paths`, keep `useSuspense: false` for synchronous rendering, and avoid `<Trans>` Preact VNode issues by using interpolation or split keys.
+  - Send `X-Language` on REST calls and `?lang=` on WebSocket connections; switch UI languages via `changeAppLanguage(...)` so `localStorage`, `document.documentElement.lang`, and `PUT /api/language` stay synchronized.
+- **Backend (`backend/app/i18n.py`)**:
+  - Put all user-facing errors and hints in both `en` and `zh-CN` inside `backend/app/i18n.py` and render via `t(...)`.
+  - Preserve resolution precedence (`X-Language` / WS `?lang=` → `app.state.lang` via `PUT /api/language` / `IOS_H5_DEVTOOLS_LANG` / `--lang` → `Accept-Language` → `en`) and always reset the `ContextVar` token in `finally`.
+- **Baguette Plugin (`baguette-plugin/h5-devtools/bin/`)**:
+  - Put all user-facing plugin strings in both `en` and `zh-CN` inside `bin/i18n.py` (`tr(lang, ...)`), remaining strictly Python 3.9+ stdlib-only (`from __future__ import annotations`).
+  - Preserve the language resolution order (`IOS_H5_DEVTOOLS_LANG` → stdin `lang`/`locale` → daemon `GET /api/language` → `LC_ALL`/`LC_MESSAGES`/`LANG` → macOS `AppleLanguages` → `en`) and forward `X-Language` on daemon HTTP calls.
+- **Documentation**:
+  - `README.md` is the **default English** README; `README.zh-CN.md` is the Simplified Chinese counterpart.
+  - Update **both** `README.md` and `README.zh-CN.md` whenever user-facing features, CLI flags, env vars, or workflows change, keeping their cross-links and TOC anchors intact.

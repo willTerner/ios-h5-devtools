@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useTranslation } from 'react-i18next';
 import { WIPClient } from '../lib/rpc';
 import { DOMNode } from '../lib/types';
 import { SplitResizer, useResizableWidth } from './SplitResizer';
@@ -208,6 +209,7 @@ function buildHiddenStyle(currentStyle: string | null): string {
 }
 
 export function ElementsPanel({ client }: ElementsPanelProps) {
+  const { t } = useTranslation();
   const [root, setRoot] = useState<DOMNode | null>(null);
   const [expanded, setExpanded] = useState<Set<number>>(new Set([1, 2, 6]));
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -679,7 +681,7 @@ export function ElementsPanel({ client }: ElementsPanelProps) {
                     e.stopPropagation();
                     setAttrEdit({ nodeId: node.nodeId, name: k, value: v });
                   }}
-                  title="双击修改属性"
+                  title={t('elements.dblClickEditAttrTitle')}
                 >
                   {' '}
                   <span className="attr-name">{k}</span>=
@@ -703,7 +705,7 @@ export function ElementsPanel({ client }: ElementsPanelProps) {
                 </span>
               ))}
               <span className="tag">&gt;</span>
-              {isHidden && <span className="dom-hidden-badge">hidden</span>}
+              {isHidden && <span className="dom-hidden-badge">{t('elements.hiddenBadge')}</span>}
             </span>
           )}
         </div>
@@ -719,19 +721,19 @@ export function ElementsPanel({ client }: ElementsPanelProps) {
         <input
           className="input-sm"
           style={{ width: 220 }}
-          placeholder="搜索标签 / id / class / 文本…"
+          placeholder={t('elements.filterPlaceholder')}
           value={filter}
           onInput={(e) => setFilter((e.target as HTMLInputElement).value)}
         />
         <button className="btn btn-sm" onClick={() => void fetchDocument()}>
-          重新获取 DOM
+          {t('elements.refreshDom')}
         </button>
         {selectedId && (
           <button
             className="btn btn-sm btn-danger"
             onClick={() => void deleteNode(selectedId)}
           >
-            删除选中节点
+            {t('elements.deleteSelected')}
           </button>
         )}
       </div>
@@ -745,7 +747,7 @@ export function ElementsPanel({ client }: ElementsPanelProps) {
           onMouseLeave={clearHighlight}
           onScroll={() => setContextMenu(null)}
         >
-          {root ? renderNode(root, 0) : <div className="empty-state">正在读取页面 DOM 树…</div>}
+          {root ? renderNode(root, 0) : <div className="empty-state">{t('elements.loadingDom')}</div>}
         </div>
         <SplitResizer
           side="right"
@@ -757,7 +759,7 @@ export function ElementsPanel({ client }: ElementsPanelProps) {
           onChange={stylesPane.setWidth}
           onCommit={stylesPane.commitWidth}
           onReset={stylesPane.resetWidth}
-          ariaLabel="调整右侧 Styles 面板宽度"
+          ariaLabel={t('elements.stylesResizerAria')}
         />
         <div
           className="split-right"
@@ -791,7 +793,7 @@ export function ElementsPanel({ client }: ElementsPanelProps) {
                 void toggleHideNode(menuNode.nodeId);
               }}
             >
-              <span>{menuHidden ? '显示元素' : '隐藏元素'}</span>
+              <span>{menuHidden ? t('elements.showElement') : t('elements.hideElement')}</span>
               <span className="context-menu-kbd">H</span>
             </button>
             {menuHasChildren && (
@@ -803,7 +805,7 @@ export function ElementsPanel({ client }: ElementsPanelProps) {
                   void toggleExpand(menuNode);
                 }}
               >
-                <span>{menuOpen ? '收起子节点' : '展开子节点'}</span>
+                <span>{menuOpen ? t('elements.collapseChildren') : t('elements.expandChildren')}</span>
               </button>
             )}
             <div className="context-menu-sep" />
@@ -815,7 +817,7 @@ export function ElementsPanel({ client }: ElementsPanelProps) {
                 void deleteNode(menuNode.nodeId);
               }}
             >
-              <span>删除元素</span>
+              <span>{t('elements.deleteElement')}</span>
             </button>
           </div>
         );

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
+from .i18n import t
+
 if TYPE_CHECKING:
     from .wip_session import BaseWIPSession
 
@@ -128,9 +130,7 @@ class FreezeController:
     ) -> dict[str, Any]:
         if self.session.js_state == "paused":
             if not force:
-                raise FreezeConflictError(
-                    "JS execution is currently paused; resume JS first or use Freeze Both"
-                )
+                raise FreezeConflictError(t("freeze_conflict"))
             # Force mode: briefly resume -> freeze/unfreeze -> re-pause
             await self.set_js_paused(False)
             detail = await self._apply_animation_freeze(paused)

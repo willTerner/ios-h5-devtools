@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useTranslation } from 'react-i18next';
 
 function clampWidth(value: number, min: number, max: number): number {
   return Math.round(Math.min(max, Math.max(min, value)));
@@ -84,6 +85,7 @@ function clearBodyDragStyles() {
  * Draggable vertical separator between two flex panes.
  */
 export function SplitResizer(props: SplitResizerProps) {
+  const { t } = useTranslation();
   const {
     size,
     min,
@@ -161,8 +163,8 @@ export function SplitResizer(props: SplitResizerProps) {
       className={`split-resizer ${dragging ? 'dragging' : ''}`}
       role="separator"
       aria-orientation="vertical"
-      aria-label={ariaLabel || '拖动调整面板宽度'}
-      title="拖动调整宽度，双击恢复默认"
+      aria-label={ariaLabel || t('resizer.defaultAriaLabel')}
+      title={t('resizer.title')}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={finishDrag}

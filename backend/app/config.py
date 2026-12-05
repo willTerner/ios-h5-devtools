@@ -21,6 +21,7 @@ class Settings:
         os.environ.get("IOS_H5_DEVTOOLS_NET_TOTAL_BUF", "20000000")
     )
     mock_mode: bool = os.environ.get("IOS_H5_DEVTOOLS_MOCK", "0") == "1"
+    lang: str = os.environ.get("IOS_H5_DEVTOOLS_LANG", "")
     frontend_dist_dir: Path = Path(
         os.environ.get(
             "IOS_H5_DEVTOOLS_FRONTEND_DIST",

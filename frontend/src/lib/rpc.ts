@@ -1,3 +1,4 @@
+import i18n from '../i18n';
 import { SessionState } from './types';
 
 type EventHandler = (params: Record<string, unknown>) => void;
@@ -34,7 +35,8 @@ export class WIPClient {
     }
     return new Promise((resolve, reject) => {
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${proto}//${location.host}/ws/inspect/${encodeURIComponent(this.udid)}/${encodeURIComponent(this.appId)}/${this.pageId}`;
+      const lang = encodeURIComponent(i18n.language || 'en');
+      const url = `${proto}//${location.host}/ws/inspect/${encodeURIComponent(this.udid)}/${encodeURIComponent(this.appId)}/${this.pageId}?lang=${lang}`;
       const ws = new WebSocket(url);
       this.ws = ws;
       let settled = false;
@@ -82,7 +84,7 @@ export class WIPClient {
       ws.onerror = () => {
         if (!settled) {
           settled = true;
-          reject(new Error('WebSocket connection failed'));
+          reject(new Error(i18n.t('rpc.wsFailed')));
         }
       };
 
@@ -92,7 +94,7 @@ export class WIPClient {
         this.domainLocks.clear();
         for (const [id, req] of this.pending.entries()) {
           window.clearTimeout(req.timer);
-          req.reject(new Error('WebSocket closed'));
+          req.reject(new Error(i18n.t('rpc.wsClosed')));
           this.pending.delete(id);
         }
       };
@@ -114,13 +116,13 @@ export class WIPClient {
     timeoutMs = 12000,
   ): Promise<T> {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
-      return Promise.reject(new Error('Not connected to inspection session'));
+      return Promise.reject(new Error(i18n.t('rpc.notConnected')));
     }
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
       const timer = window.setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`WIP call timed out: ${method}`));
+        reject(new Error(i18n.t('rpc.timeout', { method })));
       }, timeoutMs);
       this.pending.set(id, {
         resolve: resolve as (v: unknown) => void,
@@ -204,7 +206,10 @@ export async function postFreezeControl(
     `/api/sessions/${encodeURIComponent(udid)}/${encodeURIComponent(appId)}/${pageId}/freeze`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Language': i18n.language || 'en',
+      },
       body: JSON.stringify(body),
     },
   );

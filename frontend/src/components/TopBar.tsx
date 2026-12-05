@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import { changeAppLanguage, normalizeLang } from '../i18n';
 import { DeviceInfo, InspectTarget, SessionState } from '../lib/types';
 
 interface TopBarProps {
@@ -71,10 +73,10 @@ function extractPageName(rawUrl: string): string {
   }
 }
 
-function formatTargetLabel(t: InspectTarget): string {
-  const pageName = extractPageName(t.url || '');
-  const title = (t.title || '').trim();
-  const appName = (t.app_name || '').trim();
+function formatTargetLabel(target: InspectTarget, pageFallback: string): string {
+  const pageName = extractPageName(target.url || '');
+  const title = (target.title || '').trim();
+  const appName = (target.app_name || '').trim();
   const hasDistinctTitle =
     Boolean(title) &&
     title.toLowerCase() !== appName.toLowerCase() &&
@@ -88,13 +90,14 @@ function formatTargetLabel(t: InspectTarget): string {
   } else if (hasDistinctTitle) {
     primary = title;
   } else {
-    primary = `Page #${t.page_id}`;
+    primary = pageFallback;
   }
 
   return appName ? `${primary} (${appName})` : primary;
 }
 
 export function TopBar(props: TopBarProps) {
+  const { t, i18n } = useTranslation();
   const {
     devices,
     selectedUdid,
@@ -120,6 +123,7 @@ export function TopBar(props: TopBarProps) {
   const bothFrozen = animPaused && jsState === 'paused';
   const domains = sessionState?.enabled_domains ?? [];
   const hasSession = Boolean(selectedTargetKey && connected);
+  const currentLang = normalizeLang(i18n.language) || 'en';
 
   const memMB = (() => {
     const perf = performance as unknown as { memory?: { usedJSHeapSize?: number } };
@@ -129,23 +133,25 @@ export function TopBar(props: TopBarProps) {
     return null;
   })();
 
-  const baseLabels = targets.map(formatTargetLabel);
+  const baseLabels = targets.map((item) =>
+    formatTargetLabel(item, t('topbar.pageFallback', { id: item.page_id })),
+  );
   const labelCounts = new Map<string, number>();
   for (const label of baseLabels) {
     labelCounts.set(label, (labelCounts.get(label) || 0) + 1);
   }
-  const selectedTarget = targets.find((t) => targetKeyOf(t) === selectedTargetKey) || null;
+  const selectedTarget = targets.find((item) => targetKeyOf(item) === selectedTargetKey) || null;
 
   return (
     <header className="topbar">
-      <span className="topbar-brand">iOS H5 DevTools</span>
+      <span className="topbar-brand">{t('topbar.brand')}</span>
 
       <select
-        aria-label="选择设备"
+        aria-label={t('topbar.selectDevice')}
         value={selectedUdid}
         onChange={(e) => onSelectUdid((e.target as HTMLSelectElement).value)}
       >
-        {!devices.length && <option value="">未检测到设备</option>}
+        {!devices.length && <option value="">{t('topbar.noDevices')}</option>}
         {devices.map((d) => (
           <option key={d.udid} value={d.udid}>
             {d.name} {d.ios_version ? `(iOS ${d.ios_version})` : ''} [{d.connection_type}]
@@ -155,26 +161,26 @@ export function TopBar(props: TopBarProps) {
 
       <select
         className="topbar-target-select"
-        aria-label="选择页面"
+        aria-label={t('topbar.selectPage')}
         value={selectedTargetKey}
         title={
           selectedTarget
             ? [selectedTarget.url, selectedTarget.title].filter(Boolean).join(' · ')
-            : '选择页面'
+            : t('topbar.selectPage')
         }
         onChange={(e) => onSelectTarget((e.target as HTMLSelectElement).value)}
       >
-        {!targets.length && <option value="">无可用 WKWebView 页面</option>}
-        {targets.map((t, idx) => {
-          const k = targetKeyOf(t);
+        {!targets.length && <option value="">{t('topbar.noPages')}</option>}
+        {targets.map((item, idx) => {
+          const k = targetKeyOf(item);
           const baseLabel = baseLabels[idx];
           const displayLabel =
-            (labelCounts.get(baseLabel) || 0) > 1 ? `${baseLabel} #${t.page_id}` : baseLabel;
+            (labelCounts.get(baseLabel) || 0) > 1 ? `${baseLabel} #${item.page_id}` : baseLabel;
           return (
             <option
               key={k}
               value={k}
-              title={[t.url, t.title].filter(Boolean).join(' · ') || displayLabel}
+              title={[item.url, item.title].filter(Boolean).join(' · ') || displayLabel}
             >
               {displayLabel}
             </option>
@@ -182,8 +188,8 @@ export function TopBar(props: TopBarProps) {
         })}
       </select>
 
-      <button className="btn" onClick={onRefresh} title="刷新设备与页面列表">
-        刷新
+      <button className="btn" onClick={onRefresh} title={t('topbar.refreshTitle')}>
+        {t('topbar.refresh')}
       </button>
 
       <span className="topbar-sep" />
@@ -192,53 +198,71 @@ export function TopBar(props: TopBarProps) {
         className={`btn ${inspectMode ? 'btn-accent' : ''}`}
         disabled={!hasSession || busyAction !== null}
         onClick={onToggleInspect}
-        title="开启/关闭元素审查高亮模式"
+        title={t('topbar.inspectTitle')}
       >
-        {inspectMode ? '退出审查' : '审查元素'}
+        {inspectMode ? t('topbar.exitInspect') : t('topbar.inspect')}
       </button>
 
       <button
         className={`btn ${animPaused ? 'btn-warn' : ''}`}
         disabled={!hasSession || busyAction !== null}
         onClick={onToggleAnimations}
-        title="暂停/恢复 CSS 动画、WAAPI、rAF、Video 与 SVG 动画"
+        title={t('topbar.animTitle')}
       >
-        {animPaused ? '恢复动画' : '暂停动画'}
+        {animPaused ? t('topbar.resumeAnim') : t('topbar.pauseAnim')}
       </button>
 
       <button
         className={`btn ${jsState === 'paused' ? 'btn-danger' : jsState === 'arming' ? 'btn-warn' : ''}`}
         disabled={!hasSession || busyAction !== null}
         onClick={onToggleJs}
-        title="暂停/恢复 WKWebView JavaScript 执行"
+        title={t('topbar.jsTitle')}
       >
-        {jsState === 'paused' ? '恢复 JS' : jsState === 'arming' ? '等待 JS 断点…' : '暂停 JS'}
+        {jsState === 'paused'
+          ? t('topbar.resumeJs')
+          : jsState === 'arming'
+            ? t('topbar.armingJs')
+            : t('topbar.pauseJs')}
       </button>
 
       <button
         className={`btn ${bothFrozen ? 'btn-danger' : 'btn-accent'}`}
         disabled={!hasSession || busyAction !== null}
         onClick={onToggleBoth}
-        title="按安全顺序同时冻结动画与 JS 执行（先冻动画再停 JS）"
+        title={t('topbar.bothTitle')}
       >
-        {bothFrozen ? '全部恢复' : '同时冻结'}
+        {bothFrozen ? t('topbar.resumeAll') : t('topbar.freezeAll')}
       </button>
 
       <span className="topbar-spacer" />
 
-      <span className="domain-pill" title="已按需激活的 WebKit Inspector 域（保护真机内存与 JIT）">
+      <span className="domain-pill" title={t('topbar.domainsTitle')}>
         <span className={`dot ${connected ? 'dot-ok' : 'dot-off'}`} />
         <span>
-          {domains.length ? domains.join(' ') : 'No Domains'}
-          {!domains.includes('Network') ? ' | Net:off' : ''}
-          {!domains.includes('Debugger') ? ' Dbg:off' : ''}
-          {memMB ? ` | Heap:${memMB}` : ''}
+          {domains.length ? domains.join(' ') : t('topbar.noDomains')}
+          {!domains.includes('Network') ? ` | ${t('topbar.netOff')}` : ''}
+          {!domains.includes('Debugger') ? ` ${t('topbar.dbgOff')}` : ''}
+          {memMB ? ` | ${t('topbar.heap', { size: memMB })}` : ''}
         </span>
       </span>
 
       <button className="btn" onClick={onToggleDevicePane}>
-        {showDevicePane ? '隐藏真机画面' : '显示真机画面'}
+        {showDevicePane ? t('topbar.hideDevicePane') : t('topbar.showDevicePane')}
       </button>
+
+      <select
+        className="topbar-lang-select"
+        aria-label={t('topbar.switchLanguage')}
+        title={t('topbar.switchLanguage')}
+        value={currentLang}
+        onChange={(e) => {
+          const val = normalizeLang((e.target as HTMLSelectElement).value);
+          if (val) void changeAppLanguage(val);
+        }}
+      >
+        <option value="zh-CN">{t('topbar.langZh')}</option>
+        <option value="en">{t('topbar.langEn')}</option>
+      </select>
     </header>
   );
 }

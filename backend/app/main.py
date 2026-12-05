@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from typing import Any, Optional
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -19,6 +19,14 @@ from .baguette_proxy import router as baguette_router
 from .config import settings
 from .device_manager import DeviceManager
 from .freeze_controller import FreezeConflictError
+from .i18n import (
+    SUPPORTED_LANGS,
+    normalize_lang,
+    reset_current_lang,
+    resolve_lang,
+    set_current_lang,
+    t,
+)
 from .wip_session import WIPError
 
 logger = logging.getLogger(__name__)
@@ -38,7 +46,13 @@ class EvalRequest(BaseModel):
     returnByValue: bool = False
 
 
-def create_app(*, mock_mode: Optional[bool] = None) -> FastAPI:
+class LanguageRequest(BaseModel):
+    lang: str
+
+
+def create_app(
+    *, mock_mode: Optional[bool] = None, default_lang: Optional[str] = None
+) -> FastAPI:
     manager = DeviceManager(mock_mode=mock_mode)
 
     @asynccontextmanager
@@ -48,15 +62,50 @@ def create_app(*, mock_mode: Optional[bool] = None) -> FastAPI:
 
     app = FastAPI(title="ios-h5-devtools", version="0.1.0", lifespan=lifespan)
     app.state.device_manager = manager
+    raw_lang = settings.lang if default_lang is None else default_lang
+    app.state.lang = normalize_lang(raw_lang)
     app.include_router(baguette_router)
+
+    @app.middleware("http")
+    async def i18n_middleware(request: Request, call_next):
+        lang = resolve_lang(
+            x_lang=request.headers.get("x-language"),
+            configured_lang=app.state.lang,
+            accept_language=request.headers.get("accept-language"),
+        )
+        token = set_current_lang(lang)
+        try:
+            return await call_next(request)
+        finally:
+            reset_current_lang(token)
 
     @app.get("/api/health")
     async def health() -> dict[str, Any]:
         return {
             "ok": True,
             "mock_mode": manager.mock_mode,
+            "lang": app.state.lang,
             "active_sessions": len(manager.list_sessions()),
         }
+
+    @app.get("/api/language")
+    async def get_language() -> dict[str, Any]:
+        return {
+            "ok": True,
+            "lang": app.state.lang,
+            "supported": list(SUPPORTED_LANGS),
+        }
+
+    @app.put("/api/language")
+    async def set_language(req: LanguageRequest) -> dict[str, Any]:
+        normalized = normalize_lang(req.lang)
+        if not normalized:
+            raise HTTPException(
+                status_code=400,
+                detail=t("unsupported_language", value=req.lang),
+            )
+        app.state.lang = normalized
+        return {"ok": True, "lang": app.state.lang}
 
     @app.get("/api/devices")
     async def get_devices() -> dict[str, Any]:
@@ -142,6 +191,12 @@ def create_app(*, mock_mode: Optional[bool] = None) -> FastAPI:
 
     @app.websocket("/ws/inspect/{udid}/{app_id}/{page_id}")
     async def ws_inspect(websocket: WebSocket, udid: str, app_id: str, page_id: int) -> None:
+        ws_lang = resolve_lang(
+            x_lang=websocket.query_params.get("lang"),
+            configured_lang=app.state.lang,
+            accept_language=websocket.headers.get("accept-language"),
+        )
+        lang_token = set_current_lang(ws_lang)
         await websocket.accept()
         try:
             session = await manager.get_or_create_session(udid, app_id, page_id)
@@ -150,6 +205,7 @@ def create_app(*, mock_mode: Optional[bool] = None) -> FastAPI:
                 json.dumps({"method": "H5DT.error", "params": {"message": str(exc)}})
             )
             await websocket.close(code=1011)
+            reset_current_lang(lang_token)
             return
 
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=1000)
@@ -218,6 +274,7 @@ def create_app(*, mock_mode: Optional[bool] = None) -> FastAPI:
             pass
         finally:
             unsub()
+            reset_current_lang(lang_token)
 
     dist_dir = settings.frontend_dist_dir
     if (dist_dir / "assets").is_dir():
@@ -249,13 +306,18 @@ def main() -> None:
     parser.add_argument("--host", default=settings.host)
     parser.add_argument("--port", type=int, default=settings.port)
     parser.add_argument("--mock", action="store_true", help="Use offline mock iOS 27.2 device")
+    parser.add_argument(
+        "--lang",
+        default=settings.lang,
+        help="Preferred backend/plugin language (zh-CN or en)",
+    )
     args = parser.parse_args()
 
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
-    app = create_app(mock_mode=args.mock or settings.mock_mode)
+    app = create_app(mock_mode=args.mock or settings.mock_mode, default_lang=args.lang)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 
 

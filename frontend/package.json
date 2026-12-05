@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "preact": "^10.25.4"
+    "i18next": "^27.2.11",
+    "preact": "^10.25.4",
+    "react-i18next": "^18.0.3"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.9.2",
