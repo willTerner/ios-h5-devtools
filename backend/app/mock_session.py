@@ -1051,6 +1051,8 @@ class MockWIPSession(BaseWIPSession):
                 m = re.search(r"\.setCapturing\(\s*(true|false)\s*\)", clean)
                 if m:
                     self._mock_anim_capturing = m.group(1) == "true"
+                    if self._mock_anim_capturing and not self._mock_animations:
+                        self._mock_animations = self._build_initial_animations()
                 return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}
             if ".setRate(" in clean:
                 m = re.search(r"\.setRate\(\s*([+-]?\d+(?:\.\d+)?)\s*\)", clean)
@@ -1125,7 +1127,7 @@ class MockWIPSession(BaseWIPSession):
                             self._recompute_mock_progress(a)
                 return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}
             if ".scan(" in clean:
-                if not self._mock_animations:
+                if ".scan(false)" not in clean and not self._mock_animations:
                     self._mock_animations = self._build_initial_animations()
                 return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}
             return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}

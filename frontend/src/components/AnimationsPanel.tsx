@@ -169,7 +169,9 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
 
   const applySnapshot = (next: AnimationSnapshot, syncPlayhead = false) => {
     setSnapshot(next);
-    setCustomRate(String(next.rate));
+    if (syncPlayhead || Math.abs(next.rate - snapshotRef.current.rate) > 0.001) {
+      setCustomRate(String(next.rate));
+    }
     if (syncPlayhead) {
       const nextGroups = buildAnimationGroups(next.animations);
       const grp = nextGroups.find((g) => g.id === selectedGroupId) || nextGroups[0] || null;
@@ -211,10 +213,10 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
     setEditDuration(String(Math.round(selectedAnim.duration)));
   }, [selectedAnim?.id, selectedAnim?.delay, selectedAnim?.duration]);
 
-  const refreshScan = async (syncPlayhead = false) => {
+  const refreshScan = async (syncPlayhead = false, force = false) => {
     if (!mountedRef.current || jsState === 'paused') return;
     try {
-      const next = await scanAnimations(client);
+      const next = await scanAnimations(client, force);
       if (mountedRef.current) {
         applySnapshot(next, syncPlayhead);
         setErrMsg(null);
@@ -264,7 +266,7 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
           if (prevPaused) {
             await setAllAnimationsPaused(client, true);
           }
-          await refreshScan(true);
+          await refreshScan(true, true);
         } catch (err) {
           if (mountedRef.current) {
             setErrMsg(err instanceof Error ? err.message : String(err));
@@ -278,7 +280,7 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
         await client.ensureDomain('Runtime');
         await client.ensureDomain('Animation').catch(() => {});
         await installAnimationAgent(client);
-        await refreshScan(true);
+        await refreshScan(true, true);
       } catch (err) {
         if (mountedRef.current) {
           setErrMsg(err instanceof Error ? err.message : String(err));
@@ -334,34 +336,9 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
     };
 
     rafId = window.requestAnimationFrame(tick);
-    const pollTimer = window.setInterval(() => {
-      if (
-        panelRef.current?.offsetParent === null ||
-        scrubbingRef.current ||
-        seekInFlightRef.current
-      ) {
-        return;
-      }
-      void scanAnimations(client)
-        .then((next) => {
-          if (!mountedRef.current || scrubbingRef.current) return;
-          applySnapshot(next, false);
-          const nextGrp = buildAnimationGroups(next.animations).find(
-            (g) => g.id === selectedGroup.id,
-          );
-          if (nextGrp) {
-            const actual = computeGroupPlayhead(nextGrp);
-            if (Math.abs(actual - playheadRef.current) > 120) {
-              setPlayheadMs(actual);
-            }
-          }
-        })
-        .catch(() => {});
-    }, 750);
 
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.clearInterval(pollTimer);
     };
   }, [
     client,
@@ -373,6 +350,43 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
     globalAnimationsPaused,
     jsState,
   ]);
+
+  useEffect(() => {
+    if (jsState === 'paused' || (!snapshot.capturing && !hasRunningInGroup)) {
+      return;
+    }
+
+    const pollTimer = window.setInterval(() => {
+      if (
+        panelRef.current?.offsetParent === null ||
+        scrubbingRef.current ||
+        seekInFlightRef.current
+      ) {
+        return;
+      }
+      void scanAnimations(client, false)
+        .then((next) => {
+          if (!mountedRef.current || scrubbingRef.current) return;
+          applySnapshot(next, false);
+          if (selectedGroup) {
+            const nextGrp = buildAnimationGroups(next.animations).find(
+              (g) => g.id === selectedGroup.id,
+            );
+            if (nextGrp) {
+              const actual = computeGroupPlayhead(nextGrp);
+              if (Math.abs(actual - playheadRef.current) > 120) {
+                setPlayheadMs(actual);
+              }
+            }
+          }
+        })
+        .catch(() => {});
+    }, 750);
+
+    return () => {
+      window.clearInterval(pollTimer);
+    };
+  }, [client, snapshot.capturing, hasRunningInGroup, selectedGroup?.id, jsState]);
 
   const withAgentAction = async (fn: () => Promise<AnimationSnapshot>, syncPlayhead = false) => {
     if (jsState === 'paused') return;
@@ -707,7 +721,7 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
         <button
           className="btn btn-sm"
           disabled={jsState === 'paused' || busy}
-          onClick={() => void refreshScan(true)}
+          onClick={() => void refreshScan(true, true)}
           title={t('animations.rescanTitle')}
         >
           {t('animations.rescan')}
@@ -859,7 +873,7 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
             <button
               className="btn btn-accent"
               disabled={jsState === 'paused' || busy}
-              onClick={() => void refreshScan(true)}
+              onClick={() => void refreshScan(true, true)}
             >
               {t('animations.rescan')}
             </button>

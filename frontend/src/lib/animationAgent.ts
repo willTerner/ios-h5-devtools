@@ -9,7 +9,10 @@ import {
 // Each install chunk MUST remain strictly < 3.5 KB UTF-8 to avoid iOS usbmux >8 KB stalls.
 const ANIM_CHUNK_CORE = String.raw`/*__h5dtAnim:chunk*/(() => {
 const W = window;
-if (W.__h5dtAnim && W.__h5dtAnim.v === 1) { W.__h5dtAnim._bind(); return { ok: true }; }
+if (W.__h5dtAnim) {
+  if (W.__h5dtAnim.v === 2) { W.__h5dtAnim._bind(); return { ok: true }; }
+  if (W.__h5dtAnim.destroy) try { W.__h5dtAnim.destroy(); } catch (_) {}
+}
 const n = (v) => (typeof v === 'number' ? (Number.isFinite(v) ? v : null) : v && Number.isFinite(v.value) ? v.value : null);
 const docs = () => {
   const out = [];
@@ -30,13 +33,13 @@ const setR = (a, r) => {
 };
 const G = {
   v: 0, scanned: false, seq: 1, rate: 1, allPaused: false, capturing: true,
-  map: new Map(), wm: new WeakMap(), oa: null, b: false,
+  map: new Map(), wm: new WeakMap(), sk: new WeakSet(), oa: null, b: false,
   _n: n, _docs: docs, _setR: setR,
   _ev(ev) {
     if (!G.capturing) return;
     const t = ev && ev.target;
     const list = t && t.getAnimations ? t.getAnimations() : [];
-    for (const a of list) G._reg(a, false);
+    for (const a of list) { G.sk.delete(a); G._reg(a, false); }
   },
   _bind() {
     if (G.b) return;
@@ -46,7 +49,7 @@ const G = {
       G.oa = Element.prototype.animate;
       Element.prototype.animate = function(...args) {
         const a = G.oa.apply(this, args);
-        if (G.capturing && a) G._reg(a, false);
+        if (G.capturing && a) { G.sk.delete(a); G._reg(a, false); }
         return a;
       };
     }
@@ -59,10 +62,16 @@ const G = {
         const el = x.t || (x.a.effect && x.a.effect.target);
         if (!el || !el.isConnected || x.a.playState === 'finished') {
           G.map.delete(id);
+          G.wm.delete(x.a);
           if (G.map.size < 200) break;
         }
       }
-      if (G.map.size >= 200) G.map.delete(G.map.keys().next().value);
+      if (G.map.size >= 200) {
+        const fk = G.map.keys().next().value;
+        const fx = G.map.get(fk);
+        if (fx) G.wm.delete(fx.a);
+        G.map.delete(fk);
+      }
     }
     const id = 'a' + G.seq++;
     const br = n(a.playbackRate);
@@ -78,8 +87,6 @@ const G = {
     const e = G.map.get(id);
     return e ? (e.t || (e.a.effect && e.a.effect.target) || null) : null;
   },
-  setCapturing(f) { G.capturing = !!f; return G.scan ? G.scan() : { rate: G.rate, allPaused: G.allPaused, capturing: G.capturing, now: performance.now(), animations: [] }; },
-  clear() { G.map.clear(); return { rate: G.rate, allPaused: G.allPaused, capturing: G.capturing, now: performance.now(), animations: [] }; },
   destroy() {
     if (G.b) {
       for (const k of ['animationstart', 'transitionrun', 'transitionstart']) document.removeEventListener(k, G._ev, true);
@@ -140,13 +147,16 @@ G._ser = (e) => {
     targetConnected: !!(el && el.isConnected), keyframes: kf
   };
 };
-G.scan = () => {
+G.scan = (force) => {
   const isFirst = !G.scanned;
   G.scanned = true;
+  if (force) G.sk = new WeakSet();
   for (const d of G._docs()) {
     try {
       const list = d.getAnimations ? d.getAnimations({ subtree: true }) : [];
-      for (const a of list) G._reg(a, isFirst || !G.capturing);
+      for (const a of list) {
+        if (force || !G.sk || !G.sk.has(a)) G._reg(a, isFirst || !G.capturing);
+      }
     } catch (_) {}
   }
   const animations = [];
@@ -216,8 +226,23 @@ G.updateTiming = (id, delay, dur) => {
   }
   return G.scan();
 };
+G.setCapturing = (f) => {
+  G.capturing = !!f;
+  return G.scan(G.capturing);
+};
+G.clear = () => {
+  G.map.clear();
+  G.wm = new WeakMap();
+  G.sk = new WeakSet();
+  for (const d of G._docs()) {
+    try {
+      for (const a of (d.getAnimations ? d.getAnimations({ subtree: true }) : [])) G.sk.add(a);
+    } catch (_) {}
+  }
+  return { rate: G.rate, allPaused: G.allPaused, capturing: G.capturing, now: performance.now(), animations: [] };
+};
 G._bind();
-G.v = 1;
+G.v = 2;
 return { ok: true };
 })()`;
 
@@ -282,7 +307,7 @@ export async function installAnimationAgent(client: WIPClient): Promise<void> {
     wasThrown?: boolean;
     result?: { value?: boolean; description?: string };
   }>('Runtime.evaluate', {
-    expression: '(() => Boolean(window.__h5dtAnim && window.__h5dtAnim.v === 1))()',
+    expression: '(() => Boolean(window.__h5dtAnim && window.__h5dtAnim.v === 2))()',
     returnByValue: true,
     doNotPauseOnExceptionsAndMuteConsole: true,
   });
@@ -319,7 +344,7 @@ export async function installAnimationAgent(client: WIPClient): Promise<void> {
 
 async function evalAnim<T>(client: WIPClient, callExpr: string): Promise<T> {
   await client.ensureDomain('Runtime');
-  const wrapped = `(() => (window.__h5dtAnim && window.__h5dtAnim.v === 1) ? window.__h5dtAnim.${callExpr} : { __missing: true })()`;
+  const wrapped = `(() => (window.__h5dtAnim && window.__h5dtAnim.v === 2) ? window.__h5dtAnim.${callExpr} : { __missing: true })()`;
   const run = () =>
     client.call<{
       wasThrown?: boolean;
@@ -344,8 +369,10 @@ async function evalAnim<T>(client: WIPClient, callExpr: string): Promise<T> {
   return val as T;
 }
 
-export async function scanAnimations(client: WIPClient): Promise<AnimationSnapshot> {
-  return normalizeSnapshot(await evalAnim<AnimationSnapshot>(client, 'scan()'));
+export async function scanAnimations(client: WIPClient, force = false): Promise<AnimationSnapshot> {
+  return normalizeSnapshot(
+    await evalAnim<AnimationSnapshot>(client, force ? 'scan(true)' : 'scan(false)'),
+  );
 }
 
 export async function setGlobalPlaybackRate(
