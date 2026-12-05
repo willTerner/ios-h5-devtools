@@ -10,6 +10,7 @@ Repository guidance for AI coding agents and contributors working in `ios-h5-dev
 
 - `README.md` / `README.zh-CN.md`: Default English documentation (`README.md`) and Simplified Chinese counterpart (`README.zh-CN.md`).
 - `start.sh`: Launches `backend/.venv/bin/python -m app.main --host "$HOST" --port "$PORT" "$@"` from `backend/`, serving REST/WS APIs and built `frontend/dist/`.
+- `package-source.sh`: Packages git-committed source code (`git archive --format=zip`) into `dist/ios-h5-devtools-<YYYYMMDD>-<short_sha>.zip`.
 - `backend/app/`:
   - `main.py`: FastAPI entrypoint (`create_app`), REST endpoints (`/api/health`, `/api/language`, `/api/devices`, `/api/devices/{udid}/targets`, `/api/sessions`, `/api/sessions/{udid}/{app_id}/{page_id}/freeze`, `/api/sessions/{udid}/{app_id}/{page_id}/eval`), WebSocket `/ws/inspect/{udid}/{app_id}/{page_id}`, HTTP/WS locale middleware, `--lang` CLI option, and SPA asset hosting (`frontend/dist/`).
   - `config.py`: `Settings` dataclass (`IOS_H5_DEVTOOLS_*` env vars, including `IOS_H5_DEVTOOLS_LANG`).

@@ -16,9 +16,10 @@ venv/
 htmlcov/
 *.egg-info/
 
-# Node & Vite builds
+# Node, Vite & distribution builds
 node_modules/
 frontend/dist/
+/dist/
 .vite/
 *.tsbuildinfo
 *-debug.log*

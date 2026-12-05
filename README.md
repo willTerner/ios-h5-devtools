@@ -65,6 +65,7 @@ ios-h5-devtools/
 ├── README.md                       # English documentation
 ├── README.zh-CN.md                 # Simplified Chinese documentation
 ├── start.sh                        # One-click launcher (starts backend & serves frontend/dist)
+├── package-source.sh               # Package git-committed source code into dist/*.zip
 ├── backend/                        # Python FastAPI + WebSocket + WIP bridge backend
 │   ├── requirements.txt            # Backend dependencies
 │   ├── pyproject.toml
@@ -383,4 +384,8 @@ cd frontend && pnpm exec tsc --noEmit && pnpm build
 
 # 3. Validate Baguette plugin manifest & panels
 baguette plugin validate ./baguette-plugin/h5-devtools
+
+# 4. Package git-committed source code into dist/*.zip (supports --ref / -o)
+./package-source.sh
+# ./package-source.sh --ref main -o ./dist/custom-release.zip
 ```

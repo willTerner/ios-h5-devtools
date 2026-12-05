@@ -65,6 +65,7 @@ ios-h5-devtools/
 ├── README.md                       # 英文文档（Default English README）
 ├── README.zh-CN.md                 # 安装、启动与使用文档（中文）
 ├── start.sh                        # 一键启动脚本（启动后端并托管 frontend/dist）
+├── package-source.sh               # 将 Git 已提交源码打包为 dist/*.zip 方便分发
 ├── backend/                        # Python FastAPI + WebSocket + WIP 协议桥接后端
 │   ├── requirements.txt            # 后端依赖列表
 │   ├── pyproject.toml
@@ -385,4 +386,8 @@ cd frontend && pnpm exec tsc --noEmit && pnpm build
 
 # 3. 校验 Baguette 插件清单与面板配置
 baguette plugin validate ./baguette-plugin/h5-devtools
+
+# 4. 将 Git 已提交源码打包为 dist/*.zip（支持 --ref / -o 指定版本或输出路径）
+./package-source.sh
+# ./package-source.sh --ref main -o ./dist/custom-release.zip
 ```
