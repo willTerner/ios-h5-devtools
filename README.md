@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A lightweight, low-memory **`WKWebView` H5 debugging toolkit for real iPhones (iOS 16.4–27.2+) and iOS Simulators**. By speaking directly over the native WebKit Inspector Protocol instead of the memory-heavy Safari Remote Web Inspector, it provides a 5-panel Web DevTools workbench alongside Baguette 0.5.7 screen streaming and sidebar plugin integration.
+A lightweight, low-memory **`WKWebView` H5 debugging toolkit for real iPhones (iOS 16.4–27.2+) and iOS Simulators**. By speaking directly over the native WebKit Inspector Protocol instead of the memory-heavy Safari Remote Web Inspector, it provides a 6-panel Web DevTools workbench alongside Baguette 0.5.7 screen streaming and sidebar plugin integration.
 
 ---
 
@@ -28,6 +28,7 @@ A lightweight, low-memory **`WKWebView` H5 debugging toolkit for real iPhones (i
   - [Network Panel](#network-panel)
   - [Console Panel](#console-panel)
   - [Sources Panel (JS Breakpoint Debugging)](#sources-panel-js-breakpoint-debugging)
+  - [Animations Panel (Playback Speed, Pause & Frame Scrubbing)](#animations-panel-playback-speed-pause--frame-scrubbing)
   - [Baguette Sidebar Plugin (3 Panels)](#baguette-sidebar-plugin-3-panels)
 - [Troubleshooting](#troubleshooting)
 - [Development & Verification Commands](#development--verification-commands)
@@ -44,7 +45,9 @@ A lightweight, low-memory **`WKWebView` H5 debugging toolkit for real iPhones (i
 4. **Network (On-Demand)**: Uses a bounded 500-entry `RingBuffer` when enabled, fetches response bodies on demand only when clicked (with 512 KB inline preview truncation + full download), and can be toggled off anytime to free device buffers.
 5. **Console**: Streams page logs and exceptions with expandable `RemoteObject` property trees; clearing releases device references via `Runtime.releaseObjectGroup`; supports multi-line JS evaluation and automatically evaluates in the selected paused call frame when stopped at a breakpoint.
 6. **Sources (On-Demand Debugger)**: Supports Pause/Resume JS, Step Over / Into / Out, gutter breakpoints, Pause on Exceptions modes, Call Stack navigation, and Scope Variables inspection—with one-click disable to restore JSC performance and memory on iPhone.
-7. **Full-Type Animation Freeze & Coordinated Pause**: Freezes CSS `@keyframes`/`transition`, WAAPI `getAnimations()`, `requestAnimationFrame`, `<video>`, and `<svg>` animations; **Freeze All** strictly executes **freeze animations → enable Debugger → Debugger.pause** (and unfreezes in reverse order) to avoid layout/frame glitches.
+7. **Chrome DevTools–Style Animations Inspector & Coordinated Freeze**:
+   - Dedicated **Animations** tab with live capture of CSS `@keyframes`, CSS `transition`, and WAAPI (`Element.prototype.animate`) animations, grouped timeline cards, global playback speed presets (`10%`, `25%`, `50%`, `100%`, `200%` + custom rate), pause/resume/replay, interactive playhead frame scrubbing (`◀ -1f` / `▶ +1f` / ruler drag), keyframe diamond inspection (`◆`), draggable delay/duration timing adjustment, and DOM target hover-highlight / click-to-reveal.
+   - TopBar **Pause Anim** & **Freeze All** strictly coordinate CSS/WAAPI/`requestAnimationFrame`/`<video>`/`<svg>` freezing with `Debugger.enable` → `Debugger.pause` (and reverse resume) to avoid layout/frame glitches.
 8. **Resizable Workbench Split Panes**: Drag any vertical splitter (Baguette Screen, Styles, Network Details, Sources Scripts / Call Stack) to resize freely and persist in `localStorage`; double-click to reset to default width.
 9. **Baguette Integration & Quick Controls**:
    - Collapsible **Baguette Screen** pane on the left (proxied same-origin to `127.0.0.1:8421`) with live MJPEG streaming, tap/drag/scroll/trackpad pan, `Ctrl`+wheel pinch zoom, bottom/top edge system gestures, and footer quick buttons (`Home`, `App Switcher`, `↻ Reload`, `Edit URL` with visual query parameter editor).
@@ -84,8 +87,8 @@ ios-h5-devtools/
 │   └── src/
 │       ├── App.tsx
 │       ├── i18n/                   # i18next config, TypeScript types & zh-CN / en locales
-│       ├── components/             # TopBar / DevicePane / SplitResizer / debug panels
-│       ├── lib/                    # WIPClient RPC / RingBuffer / TypeScript types
+│   │   ├── components/             # TopBar / DevicePane / SplitResizer / debug panels
+│   │   ├── lib/                    # WIPClient RPC / animationAgent / RingBuffer / types
 │       └── styles/app.css
 └── baguette-plugin/
     └── h5-devtools/                # Baguette 0.5.7 sidebar plugin (targets/controls/console)
@@ -323,6 +326,19 @@ Opening `http://127.0.0.1:9333` shows the **Top Control Bar**, the collapsible *
   3. Use **`⏸ Pause JS`** / **`▶ Resume`**, **`Step Over`**, **`Step Into`**, **`Step Out`**, and the exception pause selector (`Exceptions: Off / Uncaught / All`).
   4. When paused, inspect **Call Stack** (click any frame to switch) and **Scope Variables** on the right.
   5. Click **`Disable Debugger (Free iPhone JSC RAM)`** when done to immediately restore lightweight execution.
+
+### Animations Panel (Playback Speed, Pause & Frame Scrubbing)
+
+- **WebKit-Compatible WAAPI Inspector**: Since iOS WebKit's `Animation` protocol domain does not expose CDP `setPlaybackRate`/`setPaused`/`seekAnimations`, the workbench combines native `Animation.enable` event notifications with a lightweight chunked Web Animations API controller (`< 3.5 KB` per chunk) supporting CSS Animations, CSS Transitions, and `Element.prototype.animate` (including same-origin `iframe`s).
+- **Speed & Playback Controls**:
+  - Switch global playback rate across **`10%`**, **`25%`**, **`50%`**, **`100%`**, **`200%`**, or enter a custom multiplier (`0.05`–`4.0`).
+  - Toggle **`⏸ Pause All` / `▶ Resume All`**, toggle **`● Capturing`**, **`↻ Scan`**, or **`Clear`**.
+- **Groups Overview & Frame Scrubbing**:
+  - Select captured animation groups in the top preview strip, click **`↻ Replay`** or **`⏸ Pause` / `▶ Play`** (shortcut **`Space`**), or drag the **red timeline playhead / ruler / slider** to scrub animation frames live on the device.
+  - Step frame-by-frame with **`◀ -1f`** / **`▶ +1f`** (or **`ArrowLeft` / `ArrowRight`**, holding `Shift` for `±100ms`) and **`⏮ 0ms`**.
+- **Keyframes, Timing & DOM Linking**:
+  - Hover any keyframe diamond (**`◆`**) or check the bottom strip to inspect computed keyframe offsets, easings, and CSS properties; drag track bars horizontally to edit `delay`, drag the right handle to resize `duration`, or edit exact millisecond values in the details bar.
+  - Hover any track's target element chip to highlight it on the device, or click **`tag#id.class ↗`** to reveal and select the node in **`Elements & Styles`**.
 
 ### Baguette Sidebar Plugin (3 Panels)
 

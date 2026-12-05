@@ -58,6 +58,17 @@ class FakeInspector:
             reply = {"id": req_id, "result": {"result": {"type": "number", "value": 42}}}
         elif method == "DOM.getDocument":
             reply = {"id": req_id, "result": {"root": {"nodeId": 1, "nodeName": "#document"}}}
+        elif method == "Animation.resolveAnimation":
+            reply = {
+                "id": req_id,
+                "result": {
+                    "object": {
+                        "type": "object",
+                        "className": "CSSAnimation",
+                        "objectId": f"anim-obj-{inner.get('params', {}).get('animationId', '1')}",
+                    }
+                },
+            }
         else:
             reply = {"id": req_id, "result": {}}
 
@@ -181,4 +192,59 @@ async def test_inspect_mode_enables_inspector_and_resets_on_pick() -> None:
     assert state_evs and state_evs[-1]["params"]["inspect_mode"] is False
 
     unsub()
+    await sess.close()
+
+
+@pytest.mark.asyncio
+async def test_pause_single_animation_uses_resolve_animation_not_set_paused() -> None:
+    import asyncio
+
+    inspector = FakeInspector()
+    app = SimpleNamespace(id_="PID:100")
+    page = SimpleNamespace(id_=1, type_=SimpleNamespace(value="WIRTypeWebPage"))
+
+    sess = RealWIPSession(inspector, app, page)
+    await sess.connect()
+
+    sess.animations_paused = True
+    inspector.session_events(sess.session_id).append(
+        {
+            "method": "Target.dispatchMessageFromTarget",
+            "params": {
+                "targetId": "page-1",
+                "message": json.dumps(
+                    {
+                        "method": "Animation.animationCreated",
+                        "params": {"animation": {"animationId": "anim-42", "cssAnimationName": "spin"}},
+                    }
+                ),
+            },
+        }
+    )
+
+    for _ in range(50):
+        sent_methods = [
+            json.loads(pkt["params"]["message"])["method"]
+            for pkt in inspector.sent_packets
+            if pkt.get("method") == "Target.sendMessageToTarget"
+        ]
+        if "Runtime.releaseObjectGroup" in sent_methods:
+            break
+        await asyncio.sleep(0.01)
+
+    sent_packets = [
+        json.loads(pkt["params"]["message"])
+        for pkt in inspector.sent_packets
+        if pkt.get("method") == "Target.sendMessageToTarget"
+    ]
+    sent_methods = [pkt["method"] for pkt in sent_packets]
+    assert "Animation.resolveAnimation" in sent_methods
+    assert "Runtime.callFunctionOn" in sent_methods
+    assert "Runtime.releaseObjectGroup" in sent_methods
+    assert "Animation.setPaused" not in sent_methods
+
+    call_fn = next(pkt for pkt in sent_packets if pkt["method"] == "Runtime.callFunctionOn")
+    assert call_fn["params"]["objectId"] == "anim-obj-anim-42"
+    assert "this.pause()" in call_fn["params"]["functionDeclaration"]
+
     await sess.close()

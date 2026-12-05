@@ -7,6 +7,7 @@ import { StylesPanel } from './StylesPanel';
 
 interface ElementsPanelProps {
   client: WIPClient;
+  revealRequest?: { nodeId: number; seq: number } | null;
 }
 
 function getChildList(node: DOMNode): DOMNode[] {
@@ -208,7 +209,7 @@ function buildHiddenStyle(currentStyle: string | null): string {
   return base.endsWith(';') ? `${base} ${HIDE_DECL}` : `${base}; ${HIDE_DECL}`;
 }
 
-export function ElementsPanel({ client }: ElementsPanelProps) {
+export function ElementsPanel({ client, revealRequest }: ElementsPanelProps) {
   const { t } = useTranslation();
   const [root, setRoot] = useState<DOMNode | null>(null);
   const [expanded, setExpanded] = useState<Set<number>>(new Set([1, 2, 6]));
@@ -419,6 +420,12 @@ export function ElementsPanel({ client }: ElementsPanelProps) {
       void client.call('DOM.hideHighlight', {}).catch(() => {});
     };
   }, [client]);
+
+  useEffect(() => {
+    if (revealRequest?.nodeId) {
+      void revealNode(revealRequest.nodeId);
+    }
+  }, [revealRequest?.seq]);
 
   useEffect(() => {
     if (!root || pendingRevealId === null) return;

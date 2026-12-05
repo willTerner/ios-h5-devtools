@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-轻量级、低内存占用的 **iPhone 真机（iOS 16.4–27.2+）与 iOS 模拟器 `WKWebView` H5 调试工具集**。通过直连原生 WebKit Inspector Protocol 替代高内存占用的 Safari Remote Web Inspector，提供 5 面板 Web 调试工作台与 Baguette 0.5.7 侧边栏插件联动。
+轻量级、低内存占用的 **iPhone 真机（iOS 16.4–27.2+）与 iOS 模拟器 `WKWebView` H5 调试工具集**。通过直连原生 WebKit Inspector Protocol 替代高内存占用的 Safari Remote Web Inspector，提供 6 面板 Web 调试工作台与 Baguette 0.5.7 侧边栏插件联动。
 
 ---
 
@@ -28,6 +28,7 @@
   - [Network 面板](#network-面板)
   - [Console 面板](#console-面板)
   - [Sources 面板（JS 断点调试）](#sources-面板js-断点调试)
+  - [Animations 面板（动画调速、暂停与拖动帧）](#animations-面板动画调速暂停与拖动帧)
   - [Baguette 侧边栏插件（3 个面板）](#baguette-侧边栏插件3-个面板)
 - [常见问题排查](#常见问题排查)
 - [开发与验证命令](#开发与验证命令)
@@ -44,7 +45,9 @@
 4. **Network（按需激活）**：开启后以 500 条环形队列缓存请求，点击单条请求时按需拉取 Response Body（512 KB 内联截断预览 + 完整下载），不用时一键关闭释放设备缓冲。
 5. **Console**：接收页面日志与异常、支持 `RemoteObject` 对象树按需展开；清空时同步调用 `Runtime.releaseObjectGroup` 释放设备引用；支持多行 JS 执行；JS 暂停时自动切换到当前调用栈帧上下文求值。
 6. **Sources（按需启用 Debugger）**：支持暂停/恢复 JS、Step Over / Into / Out、行号断点、异常暂停开关、Call Stack 与 Scope 变量检查，随时可一键停用释放真机 JSC 内存。
-7. **全类型动画冻结与协同控制**：组合冻结 CSS `@keyframes`/`transition`、WAAPI `getAnimations()`、`requestAnimationFrame`、`<video>` 与 `<svg>` 动画；「同时冻结」严格按 **先冻动画 → 再启用并暂停 JS** 的顺序执行，防止页面错位。
+7. **对标 Chrome DevTools 的 Animations 动画面板与协同冻结**：
+   - 新增 **Animations** 标签页，实时捕获页面 CSS `@keyframes`、CSS `transition` 与 WAAPI（`Element.prototype.animate`）动画，支持动画分组缩略预览、全局倍速调节（`10%` / `25%` / `50%` / `100%` / `200%` 与自定义倍率）、暂停/恢复/重播、红线时间轴拖动与逐帧步进（`◀ -1f` / `▶ +1f`）、关键帧菱形标记（`◆`）、拖拽条形图实时修改 `delay` / `duration`，以及悬停高亮与一键跳转到 `Elements & Styles` 对应 DOM 节点。
+   - 顶部 **暂停动画** 与 **同时冻结** 严格按 **先冻动画 → 再启用并暂停 JS** 的顺序组合控制 CSS / WAAPI / `rAF` / `<video>` / `<svg>`，防止页面错位。
 8. **可拖动工作台分栏**：左侧设备画面及各个内部右侧面板（Styles、Network 详情、Sources Scripts / Call Stack）均可拖动分割线自由调整宽度，双击恢复默认并自动持久化。
 9. **Baguette 联动与快捷操控**：
    - 左侧可折叠的 **Baguette 设备画面**（通过后端同源代理安全访问 `127.0.0.1:8421`），支持实时投屏、拖拽/滚轮/触控板滑动、双指缩放、边缘上滑回桌面 / 切换 App，以及底部 **`Home`**、**`切换 App`**、**`↻ Reload`**、**`改链接`**（可视化修改 URL 与查询参数跳转加载）。
@@ -84,8 +87,8 @@ ios-h5-devtools/
 │   └── src/
 │       ├── App.tsx
 │       ├── i18n/                   # i18next 初始化、TypeScript 类型与 zh-CN / en 词典
-│       ├── components/             # TopBar / DevicePane / SplitResizer / 各调试面板
-│       ├── lib/                    # WIPClient RPC / RingBuffer / 类型定义
+│   │   ├── components/             # TopBar / DevicePane / SplitResizer / 各调试面板
+│   │   ├── lib/                    # WIPClient RPC / animationAgent / RingBuffer / 类型定义
 │       └── styles/app.css
 └── baguette-plugin/
     └── h5-devtools/                # Baguette 0.5.7 侧边栏插件（targets/controls/console）
@@ -325,6 +328,19 @@ baguette serve --plugin-dir ./baguette-plugin
   3. 顶部工具栏提供 **`⏸ Pause JS`** / **`▶ Resume`**、**`Step Over`**、**`Step Into`**、**`Step Out`**，以及异常暂停模式切换（`Exceptions: Off / Uncaught / All`）。
   4. 命中断点后，右侧展示 **Call Stack**（支持点击切换栈帧）与 **Scope Variables**。
   5. 调试完成后点击 **`停用 Debugger (释放 iPhone JSC 内存)`** 立即恢复真机轻量化状态。
+
+### Animations 面板（动画调速、暂停与拖动帧）
+
+- **兼容 WebKit 的 WAAPI 控制器**：由于 iOS WebKit 的 `Animation` 协议域未提供 CDP 的 `setPlaybackRate` / `setPaused` / `seekAnimations`，工作台通过 `Animation.enable` 事件监听搭配分块注入的轻量 WAAPI 控制器（每块 `< 3.5 KB`），完整支持 CSS 动画、CSS 过渡与 `Element.prototype.animate`（含同源 `iframe`）。
+- **倍速与全局启停控制**：
+  - 支持一键切换 **`10%`**、**`25%`**、**`50%`**、**`100%`**、**`200%`** 播放倍速，或输入自定义倍率（`0.05`–`4.0`）。
+  - 支持 **`⏸ 暂停全部` / `▶ 恢复全部`**、切换 **`● 捕获中`** 开关、**`↻ 扫描动画`** 与 **`清空`**。
+- **分组时间轴与拖动动画帧**：
+  - 在顶部缩略条选择动画分组，点击 **`↻ 重播`** 或 **`⏸ 暂停` / `▶ 播放`**（快捷键 **`Space`**），或直接拖动**时间标尺 / 红色播放头 / 滑块**实时在真机上拖动动画帧。
+  - 支持 **`◀ -1f`** / **`▶ +1f`** 逐帧微调（快捷键 **`←` / `→`**，按住 `Shift` 为 `±100ms`）以及 **`⏮ 0ms`** 一键回起点。
+- **关键帧、时间调整与 DOM 联动**：
+  - 悬停关键帧菱形标记（**`◆`**）或查看底部详情条即可检查各偏移百分比的属性与缓动；水平拖动轨道条可实时调整 `delay`，拖动右侧手柄或修改底部数字输入框可调整 `duration`。
+  - 鼠标悬停轨道上的元素标签可在真机屏幕实时高亮对应 DOM 节点，点击 **`tag#id.class ↗`** 可自动切换到 **`Elements & Styles`** 并定位展开该节点。
 
 ### Baguette 侧边栏插件（3 个面板）
 

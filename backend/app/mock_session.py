@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import json
+import re
 import time
 from typing import Any, Optional
 
@@ -115,6 +117,177 @@ class MockWIPSession(BaseWIPSession):
             "req-1": '{"items":[{"id":"SKU-2026","title":"Pro Earbuds","price":199}]}',
             "req-2": '{"ok":true,"cartCount":2,"currency":"CNY"}',
         }
+        self._mock_anim_rate: float = 1.0
+        self._mock_anim_all_paused: bool = False
+        self._mock_anim_capturing: bool = True
+        self._mock_anim_installed: bool = False
+        self._mock_animations: list[dict[str, Any]] = self._build_initial_animations()
+
+    def _build_initial_animations(self) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": "a1",
+                "name": "spin",
+                "type": "CSSAnimation",
+                "playState": "running",
+                "playbackRate": 1.0,
+                "baseRate": 1.0,
+                "delay": 0.0,
+                "endDelay": 0.0,
+                "duration": 1200.0,
+                "iterations": "Infinity",
+                "isInfinite": True,
+                "direction": "normal",
+                "easing": "linear",
+                "fill": "none",
+                "startTime": 1000.0,
+                "currentTime": 360.0,
+                "progress": 0.3,
+                "currentIteration": 0,
+                "timelineTime": 1360.0,
+                "capturedAt": 1000.0,
+                "initial": True,
+                "targetNodeId": 10,
+                "targetLabel": "div.spinner",
+                "targetTag": "div",
+                "targetId": "",
+                "targetClass": "spinner",
+                "targetConnected": True,
+                "keyframes": [
+                    {"offset": 0, "easing": "linear", "props": {"transform": "rotate(0deg)"}},
+                    {"offset": 1, "easing": "linear", "props": {"transform": "rotate(360deg)"}},
+                ],
+            },
+            {
+                "id": "a2",
+                "name": "transform",
+                "type": "CSSTransition",
+                "playState": "running",
+                "playbackRate": 1.0,
+                "baseRate": 1.0,
+                "delay": 80.0,
+                "endDelay": 0.0,
+                "duration": 420.0,
+                "iterations": 1,
+                "isInfinite": False,
+                "direction": "normal",
+                "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+                "fill": "both",
+                "startTime": 1040.0,
+                "currentTime": 210.0,
+                "progress": 0.3095,
+                "currentIteration": 0,
+                "timelineTime": 1250.0,
+                "capturedAt": 1040.0,
+                "initial": False,
+                "targetNodeId": 11,
+                "targetLabel": "button#buy-btn.btn.primary",
+                "targetTag": "button",
+                "targetId": "buy-btn",
+                "targetClass": "btn primary",
+                "targetConnected": True,
+                "keyframes": [
+                    {
+                        "offset": 0,
+                        "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+                        "props": {"transform": "translateY(8px)", "opacity": "0.6"},
+                    },
+                    {
+                        "offset": 1,
+                        "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+                        "props": {"transform": "translateY(0px)", "opacity": "1"},
+                    },
+                ],
+            },
+            {
+                "id": "a3",
+                "name": "hero-enter",
+                "type": "WebAnimation",
+                "playState": "running",
+                "playbackRate": 1.0,
+                "baseRate": 1.0,
+                "delay": 0.0,
+                "endDelay": 0.0,
+                "duration": 600.0,
+                "iterations": 1,
+                "isInfinite": False,
+                "direction": "normal",
+                "easing": "ease-out",
+                "fill": "forwards",
+                "startTime": 1000.0,
+                "currentTime": 300.0,
+                "progress": 0.5,
+                "currentIteration": 0,
+                "timelineTime": 1300.0,
+                "capturedAt": 1000.0,
+                "initial": False,
+                "targetNodeId": 7,
+                "targetLabel": "main#app.hero",
+                "targetTag": "main",
+                "targetId": "app",
+                "targetClass": "hero",
+                "targetConnected": True,
+                "keyframes": [
+                    {
+                        "offset": 0,
+                        "easing": "ease-out",
+                        "props": {"opacity": "0", "transform": "scale(0.96)"},
+                    },
+                    {
+                        "offset": 0.6,
+                        "easing": "ease-out",
+                        "props": {"opacity": "0.9", "transform": "scale(1.01)"},
+                    },
+                    {
+                        "offset": 1,
+                        "easing": "ease-out",
+                        "props": {"opacity": "1", "transform": "scale(1)"},
+                    },
+                ],
+            },
+        ]
+
+    def _mock_anim_snapshot(self) -> dict[str, Any]:
+        anims = []
+        for a in self._mock_animations:
+            item = copy.deepcopy(a)
+            item.pop("targetNodeId", None)
+            anims.append(item)
+        return {
+            "rate": self._mock_anim_rate,
+            "allPaused": self._mock_anim_all_paused,
+            "capturing": self._mock_anim_capturing,
+            "now": round(time.monotonic() * 1000.0, 2),
+            "animations": anims,
+        }
+
+    def _recompute_mock_progress(self, anim: dict[str, Any]) -> None:
+        dur = float(anim.get("duration") or 0.0)
+        delay = float(anim.get("delay") or 0.0)
+        ct = anim.get("currentTime")
+        if ct is None or dur <= 0:
+            anim["progress"] = 0.0
+            anim["currentIteration"] = 0
+            return
+        local = float(ct) - delay
+        if local < 0:
+            anim["progress"] = 0.0
+            anim["currentIteration"] = 0
+            return
+        if anim.get("isInfinite"):
+            iters = int(local // dur)
+            anim["currentIteration"] = iters
+            anim["progress"] = (local % dur) / dur
+        else:
+            max_iters = float(anim.get("iterations") or 1)
+            total = dur * max_iters
+            clamped = min(local, total)
+            if clamped >= total and total > 0:
+                anim["currentIteration"] = max(0, int(max_iters) - 1)
+                anim["progress"] = 1.0
+            else:
+                anim["currentIteration"] = int(clamped // dur)
+                anim["progress"] = (clamped % dur) / dur
 
     def _build_initial_dom(self) -> dict[str, Any]:
         return {
@@ -325,7 +498,6 @@ class MockWIPSession(BaseWIPSession):
             "CSS.disable",
             "Runtime.enable",
             "Runtime.disable",
-            "Animation.enable",
             "Animation.disable",
             "Inspector.enable",
             "Debugger.disable",
@@ -335,6 +507,46 @@ class MockWIPSession(BaseWIPSession):
             "Network.disable",
         }:
             return {}
+
+        if method == "Animation.enable":
+            await self.process_inbound_event(
+                {
+                    "method": "Animation.animationCreated",
+                    "params": {
+                        "animation": {
+                            "animationId": "mock-anim-a1",
+                            "cssAnimationName": "spin",
+                        }
+                    },
+                }
+            )
+            return {}
+
+        if method == "Animation.requestEffectTarget":
+            aid = str(params.get("animationId", ""))
+            short = aid.removeprefix("mock-anim-")
+            match = next((a for a in self._mock_animations if a["id"] == short), None)
+            if match is None:
+                raise WIPError(f"Missing animation for given animationId: {aid}")
+            return {"effectTarget": {"nodeId": int(match["targetNodeId"])}}
+
+        if method == "Animation.resolveAnimation":
+            aid = str(params.get("animationId", ""))
+            short = aid.removeprefix("mock-anim-")
+            match = next((a for a in self._mock_animations if a["id"] == short), None)
+            if match is None:
+                raise WIPError(f"Missing animation for given animationId: {aid}")
+            return {
+                "object": {
+                    "type": "object",
+                    "className": match["type"],
+                    "description": match["type"],
+                    "objectId": f"mock-anim-obj-{match['id']}",
+                }
+            }
+
+        if method == "Runtime.callFunctionOn":
+            return {"result": {"type": "undefined"}}
 
         if method == "DOM.getDocument":
             return {"root": copy.deepcopy(self._dom_root)}
@@ -800,6 +1012,124 @@ class MockWIPSession(BaseWIPSession):
 
     def _eval_expression(self, expr: str) -> dict[str, Any]:
         clean = expr.strip()
+        if "__h5dtAnim" in clean:
+            if "Boolean(window.__h5dtAnim" in clean:
+                return {"result": {"type": "boolean", "value": self._mock_anim_installed}}
+            if "/*__h5dtAnim:chunk*/" in clean or "window.__h5dtAnim =" in clean or "window.__h5dtAnim=" in clean:
+                self._mock_anim_installed = True
+                return {"result": {"type": "object", "value": {"ok": True}}}
+            if "._bind()" in clean:
+                return {"result": {"type": "object", "value": {"ok": True}}}
+            if ".getTarget(" in clean:
+                m = re.search(r'\.getTarget\(\s*(["\'])(.*?)\1', clean)
+                aid = m.group(2) if m else ""
+                if not aid:
+                    m2 = re.search(r"\.getTarget\(\s*json\b", clean)
+                    _ = m2
+                match = next((a for a in self._mock_animations if a["id"] == aid), None)
+                if match is None:
+                    return {"result": {"type": "object", "subtype": "null", "value": None}}
+                return {
+                    "result": {
+                        "type": "object",
+                        "subtype": "node",
+                        "objectId": f"mock-node-{match['targetNodeId']}",
+                    }
+                }
+            if ".destroy(" in clean:
+                self._mock_anim_rate = 1.0
+                self._mock_anim_all_paused = False
+                self._mock_anim_installed = False
+                for a in self._mock_animations:
+                    a["playbackRate"] = a["baseRate"]
+                    a["playState"] = "running"
+                return {"result": {"type": "object", "value": {"ok": True}}}
+            if ".clear(" in clean:
+                self._mock_animations = []
+                return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}
+            if ".setCapturing(" in clean:
+                m = re.search(r"\.setCapturing\(\s*(true|false)\s*\)", clean)
+                if m:
+                    self._mock_anim_capturing = m.group(1) == "true"
+                return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}
+            if ".setRate(" in clean:
+                m = re.search(r"\.setRate\(\s*([+-]?\d+(?:\.\d+)?)\s*\)", clean)
+                if m:
+                    rate = max(0.01, min(10.0, float(m.group(1))))
+                    self._mock_anim_rate = rate
+                    for a in self._mock_animations:
+                        a["playbackRate"] = round(float(a["baseRate"]) * rate, 4)
+                return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}
+            if ".setAllPaused(" in clean:
+                m = re.search(r"\.setAllPaused\(\s*(true|false)\s*\)", clean)
+                if m:
+                    paused = m.group(1) == "true"
+                    self._mock_anim_all_paused = paused
+                    for a in self._mock_animations:
+                        a["playState"] = "paused" if paused else "running"
+                return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}
+            if ".setPaused(" in clean:
+                m = re.search(r"\.setPaused\(\s*(\[.*?\])\s*,\s*(true|false)\s*\)", clean)
+                if m:
+                    ids = set(json.loads(m.group(1)))
+                    paused = m.group(2) == "true"
+                    for a in self._mock_animations:
+                        if a["id"] in ids:
+                            a["playState"] = "paused" if paused else "running"
+                    self._mock_anim_all_paused = bool(self._mock_animations) and all(
+                        a["playState"] == "paused" for a in self._mock_animations
+                    )
+                return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}
+            if ".seek(" in clean:
+                m = re.search(r"\.seek\(\s*(\[\[.*?\]\]|\[\])\s*\)", clean)
+                if m:
+                    pairs = json.loads(m.group(1))
+                    by_id = {a["id"]: a for a in self._mock_animations}
+                    for pair in pairs:
+                        if isinstance(pair, list) and len(pair) == 2 and pair[0] in by_id:
+                            target = by_id[pair[0]]
+                            target["playState"] = "paused"
+                            target["currentTime"] = float(pair[1])
+                            self._recompute_mock_progress(target)
+                    self._mock_anim_all_paused = bool(self._mock_animations) and all(
+                        a["playState"] == "paused" for a in self._mock_animations
+                    )
+                return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}
+            if ".replay(" in clean:
+                m = re.search(r"\.replay\(\s*(\[\[.*?\]\]|\[\])\s*\)", clean)
+                if m:
+                    pairs = json.loads(m.group(1))
+                    by_id = {a["id"]: a for a in self._mock_animations}
+                    for pair in pairs:
+                        if isinstance(pair, list) and len(pair) == 2 and pair[0] in by_id:
+                            target = by_id[pair[0]]
+                            target["playState"] = "running"
+                            target["currentTime"] = max(0.0, float(pair[1]))
+                            target["playbackRate"] = round(
+                                float(target["baseRate"]) * self._mock_anim_rate, 4
+                            )
+                            self._recompute_mock_progress(target)
+                    self._mock_anim_all_paused = False
+                return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}
+            if ".updateTiming(" in clean:
+                m = re.search(
+                    r'\.updateTiming\(\s*(["\'])(.*?)\1\s*,\s*([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)\s*\)',
+                    clean,
+                )
+                if m:
+                    aid, delay, dur = m.group(2), float(m.group(3)), max(0.0, float(m.group(4)))
+                    for a in self._mock_animations:
+                        if a["id"] == aid:
+                            a["delay"] = delay
+                            a["duration"] = dur
+                            self._recompute_mock_progress(a)
+                return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}
+            if ".scan(" in clean:
+                if not self._mock_animations:
+                    self._mock_animations = self._build_initial_animations()
+                return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}
+            return {"result": {"type": "object", "value": self._mock_anim_snapshot()}}
+
         if "__h5dtFreeze" in clean:
             if "G.frozen = true" in clean or "animationsPaused" in clean:
                 return {

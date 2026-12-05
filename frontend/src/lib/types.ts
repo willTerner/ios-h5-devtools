@@ -164,3 +164,67 @@ export interface BreakpointInfo {
   lineNumber: number;
   columnNumber?: number;
 }
+
+export type AnimationType = 'CSSAnimation' | 'CSSTransition' | 'WebAnimation';
+export type AnimationPlayState = 'idle' | 'running' | 'paused' | 'finished';
+
+export interface AnimationKeyframe {
+  offset: number;
+  easing: string;
+  props: Record<string, string>;
+}
+
+export interface TrackedAnimation {
+  id: string;
+  name: string;
+  type: AnimationType;
+  playState: AnimationPlayState;
+  playbackRate: number;
+  baseRate: number;
+  delay: number;
+  endDelay: number;
+  duration: number;
+  iterations: number | 'Infinity';
+  isInfinite: boolean;
+  direction: string;
+  easing: string;
+  fill: string;
+  startTime: number | null;
+  currentTime: number | null;
+  progress: number | null;
+  currentIteration: number | null;
+  timelineTime: number | null;
+  capturedAt: number;
+  initial: boolean;
+  targetLabel: string;
+  targetTag: string;
+  targetId: string;
+  targetClass: string;
+  targetConnected: boolean;
+  keyframes: AnimationKeyframe[];
+}
+
+export interface AnimationSnapshot {
+  rate: number;
+  allPaused: boolean;
+  capturing: boolean;
+  now: number;
+  animations: TrackedAnimation[];
+}
+
+export interface GroupedAnimation extends TrackedAnimation {
+  groupOffsetMs: number;
+  cycleMs: number;
+  totalEndMs: number;
+}
+
+export interface AnimationGroup {
+  id: string;
+  label: string;
+  createdAt: number;
+  anchorStartTime: number;
+  isInitial: boolean;
+  durationMs: number;
+  hasInfinite: boolean;
+  animations: GroupedAnimation[];
+}

@@ -24,8 +24,8 @@ Repository guidance for AI coding agents and contributors working in `ios-h5-dev
 - `frontend/src/`:
   - `App.tsx`, `main.tsx`, `styles/app.css`
   - `i18n/`: `index.ts` (i18next init, detection, backend sync), `i18next.d.ts` (`CustomTypeOptions`), `locales/zh-CN.ts`, `locales/en.ts`
-  - `lib/`: `rpc.ts` (`WIPClient`, `postFreezeControl`), `ringBuffer.ts` (`RingBuffer`), `types.ts`
-  - `components/`: `TopBar.tsx`, `DevicePane.tsx`, `SplitResizer.tsx` (`SplitResizer`, `useResizableWidth`), `ElementsPanel.tsx`, `StylesPanel.tsx`, `NetworkPanel.tsx`, `ConsolePanel.tsx`, `SourcesPanel.tsx`
+  - `lib/`: `rpc.ts` (`WIPClient`, `postFreezeControl`), `animationAgent.ts` (chunked `<3.5 KB` WAAPI animation controller + timeline grouping), `ringBuffer.ts` (`RingBuffer`), `types.ts`
+  - `components/`: `TopBar.tsx`, `DevicePane.tsx`, `SplitResizer.tsx` (`SplitResizer`, `useResizableWidth`), `ElementsPanel.tsx`, `StylesPanel.tsx`, `NetworkPanel.tsx`, `ConsolePanel.tsx`, `SourcesPanel.tsx`, `AnimationsPanel.tsx`
 - `baguette-plugin/h5-devtools/`: `baguette-plugin.json`, `bin/i18n.py`, `bin/targets.py`, `bin/controls.py`, `bin/console.py`.
 
 ---
@@ -71,6 +71,10 @@ baguette serve --plugin-dir ./baguette-plugin
   - `ElementsPanel.tsx` must subscribe to `Inspector.inspect` (resolved via `DOM.requestNode({ objectId })`), `DOM.inspect`, `DOM.inspectNodeRequested`, and dynamic DOM events (`DOM.childNodeInserted`, `DOM.childNodeCountUpdated`, `DOM.shadowRootPushed` / `Popped`).
   - Receiving any inspect pick event resets `session.inspect_mode = False` and emits `H5DT.sessionState`.
 - **Lazy domains & device cache**: Keep `enabled_domains` empty on initial session connect (`test_api_ws.py` & `test_wip_protocol.py` assert this), and preserve per-UDID `WebinspectorService` caching in `DeviceManager` to avoid Apple's ~10s consecutive-session cooldown.
+- **WebKit `Animation` domain limitation & `AnimationsPanel`**:
+  - iOS WebKit exposes `Animation.enable`, `Animation.disable`, `Animation.requestEffectTarget`, `Animation.resolveAnimation`, and `Animation.animationCreated` events, **NOT** CDP's `Animation.setPlaybackRate`, `Animation.getPlaybackRate`, `Animation.setPaused`, or `Animation.seekAnimations`.
+  - `BaseWIPSession._pause_single_animation` MUST use `Animation.resolveAnimation` + `Runtime.callFunctionOn` (`this.pause()`) + `Runtime.releaseObjectGroup`, never `Animation.setPaused`.
+  - `AnimationsPanel.tsx` uses `animationAgent.ts` (`ANIM_INSTALL_CHUNKS`, each strictly `< 3500` bytes UTF-8) driving `document.getAnimations({ subtree: true })` via WAAPI (`pause()` before `currentTime = ms`, `updatePlaybackRate` when running, modulo cycle display for infinite animations because JSON serializes `Infinity` as `null`).
 
 ### Animation Freeze & JS Pause
 - `FREEZE_ANIMATIONS_JS` and `UNFREEZE_ANIMATIONS_JS` in `freeze_controller.py` MUST stay strictly `< 3500` bytes UTF-8 (enforced by module assertions) to avoid usbmux large-payload stalls.

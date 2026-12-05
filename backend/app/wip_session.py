@@ -177,10 +177,37 @@ class BaseWIPSession(ABC):
         await self.broadcast(event)
 
     async def _pause_single_animation(self, animation_id: str) -> None:
+        resolved = False
         try:
-            await self.call("Animation.setPaused", {"animationIds": [animation_id], "paused": True})
+            res = await self.call(
+                "Animation.resolveAnimation",
+                {"animationId": animation_id, "objectGroup": "h5dt-freeze"},
+                timeout=3.0,
+            )
+            obj_id = ((res.get("object") or {}).get("objectId")) if isinstance(res, dict) else None
+            if obj_id:
+                resolved = True
+                await self.call(
+                    "Runtime.callFunctionOn",
+                    {
+                        "objectId": obj_id,
+                        "functionDeclaration": "function(){try{this.pause();}catch(_){}}",
+                        "returnByValue": True,
+                    },
+                    timeout=3.0,
+                )
         except Exception:
             pass
+        finally:
+            if resolved:
+                try:
+                    await self.call(
+                        "Runtime.releaseObjectGroup",
+                        {"objectGroup": "h5dt-freeze"},
+                        timeout=3.0,
+                    )
+                except Exception:
+                    pass
 
 
 class RealWIPSession(BaseWIPSession):

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useTranslation } from 'react-i18next';
+import { AnimationsPanel } from './components/AnimationsPanel';
 import { ConsolePanel } from './components/ConsolePanel';
 import { DevicePane } from './components/DevicePane';
 import { ElementsPanel } from './components/ElementsPanel';
@@ -11,7 +12,7 @@ import { hasExplicitClientLang, normalizeLang, syncLanguageToBackend } from './i
 import { postFreezeControl, WIPClient } from './lib/rpc';
 import { CallFrame, DeviceInfo, InspectTarget, SessionState } from './lib/types';
 
-type TabId = 'elements' | 'network' | 'console' | 'sources';
+type TabId = 'elements' | 'network' | 'console' | 'sources' | 'animations';
 
 export function App() {
   const { t, i18n } = useTranslation();
@@ -28,6 +29,8 @@ export function App() {
   const [selectedFrameId, setSelectedFrameId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [revealNodeReq, setRevealNodeReq] = useState<{ nodeId: number; seq: number } | null>(null);
+  const [animBadge, setAnimBadge] = useState<string | null>(null);
 
   const clientRef = useRef<WIPClient | null>(null);
   const queryInitRef = useRef(new URLSearchParams(location.search));
@@ -129,6 +132,8 @@ export function App() {
     setSessionState(null);
     setCallFrames([]);
     setSelectedFrameId(null);
+    setRevealNodeReq(null);
+    setAnimBadge(null);
 
     if (!activeTarget) return;
 
@@ -324,6 +329,13 @@ export function App() {
                 </span>
               )}
             </button>
+            <button
+              className={`tab ${activeTab === 'animations' ? 'active' : ''}`}
+              onClick={() => openTab('animations')}
+            >
+              {t('app.tabs.animations')}
+              {animBadge && <span className="tab-badge">{animBadge}</span>}
+            </button>
           </div>
 
           <div className="panel-body">
@@ -342,7 +354,7 @@ export function App() {
                       flexDirection: 'column',
                     }}
                   >
-                    <ElementsPanel client={clientRef.current} />
+                    <ElementsPanel client={clientRef.current} revealRequest={revealNodeReq} />
                   </div>
                 )}
                 {visitedTabs.has('network') && (
@@ -391,6 +403,28 @@ export function App() {
                       callFrames={callFrames}
                       selectedFrameId={selectedFrameId}
                       onSelectFrameId={setSelectedFrameId}
+                    />
+                  </div>
+                )}
+                {visitedTabs.has('animations') && (
+                  <div
+                    style={{
+                      display: activeTab === 'animations' ? 'flex' : 'none',
+                      flex: 1,
+                      minHeight: 0,
+                      flexDirection: 'column',
+                    }}
+                  >
+                    <AnimationsPanel
+                      client={clientRef.current}
+                      jsState={sessionState?.js_state || 'idle'}
+                      globalAnimationsPaused={Boolean(sessionState?.animations_paused)}
+                      onResumeGlobalFreeze={() => void runFreeze('animations', { animations: false })}
+                      onInspectNode={(nodeId) => {
+                        setRevealNodeReq((prev) => ({ nodeId, seq: (prev?.seq ?? 0) + 1 }));
+                        openTab('elements');
+                      }}
+                      onStatusBadgeChange={setAnimBadge}
                     />
                   </div>
                 )}
